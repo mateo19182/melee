@@ -47,6 +47,16 @@ The checkpoints differ only against `yoshi-rl-1` step 1,000, and step 1,900 is f
 
 No opponent it already beats is in the pool; those are in the evaluation only. The past selves are fixed at launch: checkpoints of this run are not added as it goes.
 
+**Pool refresh at step 675 (12-13).** By step 600 the training win rate was 1.00 against every past checkpoint and `yoshi-rl-1`, and 0.82 against Arena Fox, so 24 of 64 lanes had nothing left to teach. Same run, resumed with:
+
+| Opponent | Lanes |
+|---|---|
+| Self-play | 40 |
+| This run's steps 200, 400, 500, 600 | 4 each |
+| Faynt 10M Arena, Fox | 8 |
+
+`yoshi-rl-1` and E44's checkpoints stay in the evaluation only. Nothing local is left that beats the model, so most of the signal is now self-play.
+
 ## Judged by
 
 - **`farm.rl_eval` every 100 steps,** 48 games each at no delay: `yoshi-rl-1` step 1,000, Faynt Arena Fox, `ctl-own-6e5` step 2,000 (beat step 1,900 55 of 64), and two opponents outside the pool, Phillip's anti-Yoshi Fox and Phillip's Yoshi, to see that it does not forget them.
@@ -54,5 +64,19 @@ No opponent it already beats is in the pool; those are in the evaluation only. T
 - **Success:** above half against both `yoshi-rl-1` and Arena Fox at the same checkpoint, held over two evaluations, then the Dolphin league against 1,473.
 
 ## Result
+
+Running. `farm.rl_eval`, wins of 48 at no delay, first pool:
+
+| Step | `yoshi-rl-1` s1000 | Arena Fox | E44 step 2,000 | Anti-Yoshi Fox | Phillip's Yoshi |
+|---|---|---|---|---|---|
+| 0 | 25 | 14 | 6 | 47 | 48 |
+| 100 | 30 | 17 | 19 | 45 | 48 |
+| 200 | 42 | 18 | 43 | 47 | 48 |
+| 300 | 46 | 30 | 48 | 46 | 48 |
+| 400 | 47 | 22 | 48 | 46 | 48 |
+| 500 | 46 | 24 | 48 | 45 | 48 |
+| 600 | 46 | 35 | 48 | 44 | 48 |
+
+Entropy 0.58 to 0.66 throughout, no fall.
 
 ## Verdict
