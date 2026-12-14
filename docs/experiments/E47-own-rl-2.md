@@ -57,6 +57,8 @@ No opponent it already beats is in the pool; those are in the evaluation only. T
 
 `yoshi-rl-1` and E44's checkpoints stay in the evaluation only. Nothing local is left that beats the model, so most of the signal is now self-play.
 
+**Second refresh at step 1,200 (12-14).** Training win rate reached 0.94 to 1.00 against Arena Fox and every past checkpoint. Resumed with self-play 48 and this run's steps 600, 900, 1,100, 1,200 at 4 lanes each: no outside opponent is left that it loses to (step 600 also won 64, 64, 63 of 64 against Faynt 75M Arena as Fox, Falco, Marth, and 59, 64 against 10M Arena as Falco, Marth). The evaluation adds this run's steps 600 and 1,100, since the outside opponents are near 48 of 48.
+
 ## Judged by
 
 - **`farm.rl_eval` every 100 steps,** 48 games each at no delay: `yoshi-rl-1` step 1,000, Faynt Arena Fox, `ctl-own-6e5` step 2,000 (beat step 1,900 55 of 64), and two opponents outside the pool, Phillip's anti-Yoshi Fox and Phillip's Yoshi, to see that it does not forget them.
@@ -76,7 +78,12 @@ Running. `farm.rl_eval`, wins of 48 at no delay, first pool:
 | 400 | 47 | 22 | 48 | 46 | 48 |
 | 500 | 46 | 24 | 48 | 45 | 48 |
 | 600 | 46 | 35 | 48 | 44 | 48 |
+| 700 | 47 | 41 | 48 | 46 | 48 |
+| 800 | 48 | 44 | 48 | 45 | 48 |
+| 900 | 48 | 41 | 46 | 48 | 48 |
+| 1,000 | 45 | 44 | 48 | 48 | 48 |
+| 1,100 | 46 | 46 | 46 | 46 | 48 |
 
-Entropy 0.58 to 0.66 throughout, no fall.
+Entropy 0.57 to 0.66 throughout, no fall. Steps 700 on are with the pool of the first refresh.
 
 ## Verdict
