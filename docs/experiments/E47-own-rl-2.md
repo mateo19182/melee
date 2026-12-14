@@ -86,4 +86,6 @@ Running. `farm.rl_eval`, wins of 48 at no delay, first pool:
 
 Entropy 0.57 to 0.66 throughout, no fall. Steps 700 on are with the pool of the first refresh.
 
+**Dolphin league, step 1,100, no delay** (16 games each, 12-14): 15 against Arena Fox, 16 against each of `yoshi-rl-1` step 1,000, `yoshi-rl-1` step 400, Phillip's anti-Yoshi Fox and Phillip's Yoshi. **1,917 Elo over 80 games, first in the league,** ahead of Arena Fox (1,508) and `yoshi-rl-1` (1,451). With 79 wins of 80 the Elo is a lower bound more than a measure.
+
 ## Verdict
