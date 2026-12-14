@@ -59,6 +59,8 @@ No opponent it already beats is in the pool; those are in the evaluation only. T
 
 **Second refresh at step 1,200 (12-14).** Training win rate reached 0.94 to 1.00 against Arena Fox and every past checkpoint. Resumed with self-play 48 and this run's steps 600, 900, 1,100, 1,200 at 4 lanes each: no outside opponent is left that it loses to (step 600 also won 64, 64, 63 of 64 against Faynt 75M Arena as Fox, Falco, Marth, and 59, 64 against 10M Arena as Falco, Marth). The evaluation adds this run's steps 600 and 1,100, since the outside opponents are near 48 of 48.
 
+**Third change at step 1,450 (12-14).** Since step 1,200 every training game is Yoshi against Yoshi. To keep other matchups in training: self-play 40, this run's steps 1,100, 1,200, 1,400 at 4, 2, 2 lanes, and 16 lanes of other characters (Arena Fox, Falco, Marth 4 each; Phillip's anti-Yoshi Sheik and Peach 2 each). These are beaten opponents, kept for coverage, not strength.
+
 ## Judged by
 
 - **`farm.rl_eval` every 100 steps,** 48 games each at no delay: `yoshi-rl-1` step 1,000, Faynt Arena Fox, `ctl-own-6e5` step 2,000 (beat step 1,900 55 of 64), and two opponents outside the pool, Phillip's anti-Yoshi Fox and Phillip's Yoshi, to see that it does not forget them.
@@ -83,6 +85,11 @@ Running. `farm.rl_eval`, wins of 48 at no delay, first pool:
 | 900 | 48 | 41 | 46 | 48 | 48 |
 | 1,000 | 45 | 44 | 48 | 48 | 48 |
 | 1,100 | 46 | 46 | 46 | 46 | 48 |
+| 1,200 | 47 | 45 | 48 | 46 | 48 |
+| 1,300 | 48 | 45 | 48 | 48 | 48 |
+| 1,400 | 44 | 45 | 43 | 46 | 48 |
+
+Against this run's own step 1,100: 20 of 48 at step 1,100 (itself), then 30, 37, 40 at steps 1,200, 1,300, 1,400. Self-play alone keeps improving it against its past self while the outside opponents hold.
 
 Entropy 0.57 to 0.66 throughout, no fall. Steps 700 on are with the pool of the first refresh.
 
