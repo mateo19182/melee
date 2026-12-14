@@ -2,11 +2,11 @@
 id: E48
 title: Our own model: the 2-frame stage on top of the stronger no-delay model
 date: 2026-12-14
-status: running
-result:
-verdict:
+status: done
+result: the stage added nothing. At step 0, before any RL under delay, the model already wins 40 of 48 against Faynt's line at 2 frames; 200 steps later 38, with the anti-Yoshi Fox down from 34 to 27
+verdict: the strong no-delay model plays at 2 frames by its name code alone and needs no delay stage. Its weak spot at 2 frames is the anti-Yoshi Fox. Dolphin rating at 2 frames pending
 runs: own-rl-2-d2
-prs:
+prs: 158
 follows: E47, E45
 ---
 
@@ -25,4 +25,25 @@ follows: E47, E45
 
 ## Result
 
+200 steps, none undone. `farm.rl_eval`, wins of 48 at 2 frames:
+
+| Step | Anti-Yoshi Fox | Phillip's Yoshi | Master Fox | Faynt's line at 2 frames |
+|---|---|---|---|---|
+| 0 | 34 | 47 | 46 | 40 |
+| 25 | 35 | 45 | 48 | 38 |
+| 50 | 37 | 47 | 48 | 42 |
+| 75 | 38 | 48 | 47 | 39 |
+| 100 | 37 | 47 | 45 | 41 |
+| 125 | 28 | 46 | 48 | 37 |
+| 150 | 38 | 44 | 48 | 39 |
+| 175 | 24 | 45 | 45 | 31 |
+| 200 | 27 | 47 | 44 | 38 |
+
+Step 0 is `own-rl-2` step 1,100 itself, asked to play at 2 frames with name code 37. Entropy rose to 1.09 by step 200.
+
 ## Verdict
+
+- **No.** The stage does not improve the model, and from step 125 it swings downward, as in E45's last checkpoint and E43.
+- **It was not needed:** the no-delay model already beats Faynt's line at 2 frames 40 of 48, where E45's start won 6. Strength at no delay carried over to 2 frames.
+- **The anti-Yoshi Fox is the weak spot at 2 frames** (34 of 48, against 46 at no delay).
+- Pending: the Dolphin league at 2 frames for step 0.
