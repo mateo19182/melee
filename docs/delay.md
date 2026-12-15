@@ -61,13 +61,16 @@ Details that matter when implementing any of them:
 | [E16](experiments/E16-hal-delay.md) | HAL as aMSa drops from about 400 to 90–180 with 3 to 10 frames of delay |
 | [E18](experiments/E18-league-opponents.md) | Phillip's Yoshi, trained with RL at 18 frames, rates 688; ours with no delay 402 |
 | [E22](experiments/E22-hal-delay-offsets.md) | At 10 frames HAL wins 10 of 30 where it wins 23 with none. Giving its far-ahead outputs more weight in an imitation fine-tune changed nothing (8 of 30); they already imitated as well as the near ones |
+| [E48](experiments/E48-own-rl-2-d2.md), [E49](experiments/E49-own-rl-2-d2-noshift.md) | Our own model, RL at 2 frames. With advantages shifted by the delay the policy grows random and gets worse; unshifted it stays stable and goes from 34 to 47 of 48 against Phillip's anti-Yoshi Fox in 150 steps |
+| [E50](experiments/E50-look-ahead.md) | The no-delay model reading a simulated future (opponent assumed to hold its input) beats being told the delay at 2 frames (54 against 51 of 64) and wins 2 of 64 at 10 |
+| stomped.dev, 2026-12-15 | From us-east-1: round trip 2.3 to 6 ms, decision 8 ms, so the bot plays 2 frames behind. From this server it is 10 |
 
 ## 5. What this means for us [ours]
 
 1. **Imitation at the right alignment is necessary and we have it.** HAL's far-ahead outputs are the same thing as Phillip's stage 1, and E22 shows there is nothing left to gain there.
 2. **The gap between "ok" and strong under delay is on-policy learning.** In Gu's test Phillip's imitation agent lost to HAL 5 to 95 and its RL agent won 75 to 25 (he does not state the delays; Phillip's releases play at 18 or more). Every strong delayed Melee agent got there by playing with the delay and learning from the result.
 3. **Stay close to the human prior.** Both projects that do RL on an imitation policy keep a penalty toward it, and ExPhil documents the degenerate strategies RL finds even with one.
-4. **Skip the predictive model.** It helped a 2018 recurrent agent trained from scratch; slippi-ai dropped it, and a 256-frame transformer that is fed its own pending actions already has what it needs to form that prediction internally.
+4. **Skip the predictive model.** It helped a 2018 recurrent agent trained from scratch; slippi-ai dropped it, and a 256-frame transformer that is fed its own pending actions already has what it needs to form that prediction internally. E50 measured it: worth a few wins at 1 to 2 frames, useless at 10.
 5. **Train at the delay we serve, and across a small range around it.** stomped's pads land one frame late in regular stretches, so 10 is really 10 to 11.
 6. **Give the value function the present.** Cheap, standard, and it removes delay from the half of the problem that does not need it.
 
@@ -80,3 +83,16 @@ Three ways to do the on-policy part with HAL's model, all needing the same pipel
 | C. PPO with a penalty toward the released model | Phillip's recipe | The method with a track record at 18 frames | Needs far more games than Dolphin gives us at real-time speed; most new code |
 
 Recommended order: A, then B on top of A's result, with C held until we know our games-per-hour. Judge every model at 10 frames and at none, against the E18 yardstick.
+
+## 6. The 12-frame project (parked) [ours]
+
+Decided 2026-12-15: the 2-frame bot served from us-east-1 comes first. A bot at about 12 frames, a human's reaction time and close to what this server gets on stomped, is a later project. What we know going in:
+
+- **Explicit prediction is out.** At 10 frames the guessed present is right on 42% of frames and the no-delay model loses 62 of 64 (E50). Over a window as long as a reaction time the opponent makes new decisions, so a better predictor cannot close this.
+- **The policy has to be trained under the delay,** so that it hedges and commits to safer options. Phillip does this at 18 frames. Our earlier ladders (E33) stalled at 6 to 8 frames, but they ran with Faynt's model, which has no delay input, and before the credit fix; neither is settled for our own model.
+- **First tests, cheapest first:**
+  1. Rate today's models at 4, 6 and 10 frames told the delay (name codes 39, 41, 45). E50 only ran look-ahead there.
+  2. RL with unshifted credit at 4, then 6, then 10 to 12 frames, each from the last. This is E49's recipe and needs no new code.
+  3. Teacher features: train the delayed policy's trunk to match what the no-delay model computes from the true present, before RL. The simulator gives unlimited pairs. The teacher never hedges, so RL must follow.
+  4. HAL-style chunking: the policy outputs its next several pads at once and the first d are fixed. It needs the base retrained, so it comes last. E16 and E22 are the yardstick: HAL itself falls from 400 to 90–180 Elo at 3 to 10 frames.
+- **Judge** at the trained delay against Phillip's agents, which play at 18 frames, and in Dolphin against the league.
