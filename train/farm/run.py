@@ -4,17 +4,20 @@
         [--lanes 64] [--workers 1] [--out DIR] [--no-ucf] [--check] [--stages BATTLEFIELD,...]
 
 A player is `KIND:ARG[,option=value...]/CHARACTER` (default Yoshi):
-- `faynt:10M-Arena[,temperature=T][,delay=N]` (farm.faynt, in this process, on the GPU)
+- `faynt:10M-Arena[,temperature=T][,delay=N][,ahead=N]` (farm.faynt, in this process, on the GPU)
 - `phillip:MODEL[,temperature=T]`, a model in vendor/slippi-ai/models (farm.phillip, its own process, on the CPU)
 - `hal:IDENTITY[,return_target=N][,temperature=T][,delay=N]` (farm.hal, its own process, on the GPU)
 
 The first player takes port 1 on even lanes and port 2 on odd ones; stages cycle over the six legal ones (or
 --stages). Rules: 4 stocks, 8 minutes, no items, UCF as on current Slippi and our Dolphin (--no-ucf turns off its 1.0
 cardinals, as in some older Slippi games; the simulator's other UCF fixes are always on). Each seat reads what its live
-bot reads on Dolphin (farm.common); --check also rebuilds every frame from Slippi events, as the live bots see
+bot reads on Dolphin (farm.common). With `ahead=N` a Faynt player has N frames of input delay and reads the game N
+frames ahead instead of now: a second simulator batch copies each lane, lands the player's N pending pads and holds
+the opponent's last input (E50). It prints how often that guess of the future was right. --check also rebuilds every frame from Slippi events, as the live bots see
 Dolphin, and reports any seat-frame where a model would have read something else.
 """
 import argparse
+import collections
 import dataclasses
 import json
 import os
@@ -56,6 +59,14 @@ def stage_of(game, stages):
     return stages[(game // 2) % len(stages)]
 
 
+def ahead_of(p):
+    """Frames a player looks ahead (its `ahead=N` option)."""
+    return int(dict(x.split("=", 1) for x in p.spec.split(",")[1:]).get("ahead", 0))
+
+
+SEEN = ("pos_x", "pos_y", "action_id", "action_frame", "percent", "stocks")  # what a look-ahead is checked on
+
+
 def brain(kind, spec, seats, seed, check, graph):
     if kind == "faynt":
         from .faynt import FayntBrain
@@ -90,24 +101,37 @@ def play(a, b, games, lanes=64, out=None, seed=0, ucf=True, check=False, first=0
                        ucf_cardinals_1_0_enabled=ucf)
     game = list(range(first, first + lanes))
     encoders = [None] * lanes
+    N = max(ahead_of(a), ahead_of(b))
+    assert not (ahead_of(a) and ahead_of(b)), "one player looks ahead: the shadow games would show each the other's pads"
+    looks = (a.kind, a.spec) if ahead_of(a) else (b.kind, b.spec)
+    shadow = N and msl.EnvBatch(batch_size=lanes, length=RING, action_format="raw", data_dir=str(DATA),
+                                ucf_cardinals_1_0_enabled=ucf)
+    slot = np.array([(p if ahead_of(a) else 3 - p) - 1 for p in a_port])  # the looking player's input slot
+    pending = np.zeros((lanes, max(N, 1)), dtype=env.raw_action_view.dtype["players"].base)  # oldest first
+    guesses, right, guessed = collections.deque(), 0, 0
     encode = check or any(br.from_events for _, br in brains)
 
     def configure(lane):
         chars = (a.character, b.character) if a_port[lane] == 1 else (b.character, a.character)
         stage = melee.Stage[stage_of(game[lane], stages)]
-        env.configure_matches([msl.MatchConfig(
-            stage=SIM_STAGE[stage], seed=(seed + game[lane]) % 2**32, max_frame=TIMER, ucf_cardinals_1_0_enabled=ucf,
-            players=tuple(msl.PlayerConfig(melee.Character[c].value, controller_port=i) for i, c in enumerate(chars)))],
-            env_ids=[lane])
+        for e in (env, shadow) if N else (env,):
+            e.configure_matches([msl.MatchConfig(
+                stage=SIM_STAGE[stage], seed=(seed + game[lane]) % 2**32, max_frame=TIMER,
+                ucf_cardinals_1_0_enabled=ucf,
+                players=tuple(msl.PlayerConfig(melee.Character[c].value, controller_port=i)
+                              for i, c in enumerate(chars)))], env_ids=[lane])
         if encode:
             encoders[lane] = Encoder(stage, [1, 2])
 
     for lane in range(lanes):
         configure(lane)
     env.reset_all()
+    if N:
+        shadow.reset_all()
     active, fresh, has_input = np.ones(lanes, bool), np.ones(lanes, bool), np.zeros(lanes, bool)
     inputs = np.zeros(lanes, dtype=env.raw_action_view.dtype)  # the raw input row that produced each current frame
     next_game, frames, results, started = first + lanes, 0, [], time.monotonic()
+    frames_played = 0
     if out:
         Path(out).mkdir(parents=True, exist_ok=True)
 
@@ -121,18 +145,45 @@ def play(a, b, games, lanes=64, out=None, seed=0, ucf=True, check=False, first=0
                 events = {int(lane): encoders[lane].frame(obs[lane], inputs[lane] if has_input[lane] else None)
                           for lane in np.flatnonzero(active)}
             frame = Frame(obs, inputs, has_input, fresh, active, events)
+            if N:
+                live = np.flatnonzero(active)
+                while guesses and guesses[0][0] <= frames_played:  # a guess made N frames ago, against what happened
+                    _, lanes_then, game_then, seen = guesses.popleft()
+                    same = game_then == np.array(game)[lanes_then]
+                    now = obs["slots"][lanes_then][:, :2]
+                    ok = np.all([seen[f] == now[f] for f in SEEN], axis=(0, 2))
+                    right, guessed = right + int((ok & same).sum()), guessed + int(same.sum())
+                if shadow.t + N >= shadow.length:
+                    shadow.reset_cursor()
+                shadow.copy_matches_from(env, live, live)
+                for k in range(N):
+                    sraw = shadow.raw_action_view[shadow.t]
+                    sraw[:] = inputs  # everyone holds their last input
+                    sraw["players"][live, slot[live]] = pending[live, k]
+                    shadow.step(active.astype(np.uint8))
+                future = shadow.current_frame
+                guesses.append((frames_played + N, live, np.array(game)[live], future["slots"][live][:, :2].copy()))
+                ahead = Frame(future, sraw.copy(), np.ones(lanes, bool), fresh, active, None)
             remote = [(seats, br) for seats, br in brains if hasattr(br, "submit")]
             for _, br in remote:
                 br.submit(frame)  # brain processes work while this one steps its own
             raw = env.raw_action_view[env.t]
-            for seats, br in brains:
-                rows = br.collect() if hasattr(br, "submit") else br.act(frame)
+            for (key, _), (seats, br) in zip(groups.items(), brains):
+                look = N and key == looks
+                rows = br.collect() if hasattr(br, "submit") else br.act(ahead if look else frame)
                 for (lane, port), r in zip(seats, rows):
-                    if active[lane]:
+                    if not active[lane]:
+                        continue
+                    if look:  # the pad chosen now lands N frames on
+                        raw[lane]["players"][port - 1] = pending[lane, 0]
+                        pending[lane, :-1] = pending[lane, 1:]
+                        pending[lane, -1] = r
+                    else:
                         raw[lane]["players"][port - 1] = r
             t = env.t
             env.step(active.astype(np.uint8))
             frames += int(active.sum())
+            frames_played += 1
             np.copyto(inputs, raw, where=active)
             has_input |= active
             fresh[:] = False
@@ -167,6 +218,7 @@ def play(a, b, games, lanes=64, out=None, seed=0, ucf=True, check=False, first=0
             if restart:
                 env.reset_matches(restart)
                 fresh[restart], has_input[restart] = True, False
+                pending[restart] = 0
         reports = {spec: br.report() for ((kind, spec), _), (_, br) in zip(groups.items(), brains)}
         for ((_, spec), _), (_, br) in zip(groups.items(), brains):
             if not quiet and getattr(br, "pressed", 0):
@@ -176,8 +228,12 @@ def play(a, b, games, lanes=64, out=None, seed=0, ucf=True, check=False, first=0
             if hasattr(br, "close"):
                 br.close()
         env.close()
+        if N:
+            shadow.close()
     if not quiet:
         summary(a, b, results, frames, time.monotonic() - started, load)
+        if guessed:
+            print(f"look-ahead of {N}: both players as guessed on {right / guessed:.1%} of frames", flush=True)
         if check:
             print_reports(reports)
     return results, frames, reports
