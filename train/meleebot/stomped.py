@@ -3,6 +3,7 @@
     uv run python -m meleebot.stomped CHECKPOINT --url https://HOST/SECRET [--port 3000]
     uv run python -m meleebot.stomped hal:AMSA#0,return_target=40 --lead 11 --url ...   (HAL 250M, see ServerBrain)
     uv run python -m meleebot.stomped faynt:yoshi-rl-1-s1000 --lead 11 --url ...         (a Faynt checkpoint)
+    uv run python -m meleebot.stomped faynt:own-rl-2-s1100,name=37,items=4 --lead 3 --url ...   (one of our own)
 
 Spec: https://docs.stomped.dev/llms-full.txt. stomped connects to the registered URL when a match
 starts; `GET <url>/ping` must answer `pong`. Upgrades are checked against stomped's Ed25519
@@ -175,7 +176,8 @@ class ServerBrain:
 
     - `hal:AMSA#0,return_target=40`: HAL 250M, run at delay = lead - 1, so it conditions on the pads it already
       sent for F + 1 .. F + lead - 1.
-    - `faynt:VARIANT[,temperature=T]`: a Faynt checkpoint (vendor/Faynt-Tournament/weights/Faynt-VARIANT). Faynt has
+    - `faynt:VARIANT[,temperature=T][,name=N,items=4][,threads=1]`: a Faynt checkpoint (vendor/Faynt-Tournament/weights/Faynt-VARIANT);
+      `name` and `items` are for our own models (melee_llm/bots/bot_faynt.py), name = 35 + lead - 1. Faynt has
       no delay input: it picks the pad for the frame after the one it read, which this sends for F + lead, and reads
       its own last pad as its controller (farm.faynt's delay=lead - 1,own=1; E32: a Faynt bot loses everything from
       4 frames of delay on).
@@ -201,7 +203,11 @@ class ServerBrain:
                 steer["identity"] = name
         elif kind == "faynt":
             self.device, venv = "cpu", repo / "vendor/Faynt-Tournament"
-            config = {"model": name or "10M-Arena", "device": "cpu", "threads": 8, "own": True}
+            # One thread: the step is as fast as with more (7 ms), and a pool as wide as the machine stalls for
+            # 100 ms a step whenever another process takes a core, which forfeits the match.
+            config = {"model": name or "10M-Arena", "device": "cpu", "threads": 1, "own": True}
+            # our own models: the name code of the delay they are told and the item limit of their data
+            config.update({k: int(steer.pop(k)) for k in ("name", "items", "threads") if k in steer})
         else:
             raise SystemExit(f"{kind}: stomped plays meleebot checkpoints, hal: or faynt:")
         self.procs = {}
@@ -221,7 +227,7 @@ class ServerBrain:
 
     def new_match(self, port, me_char, opp_char, stage, lead):
         self.port, self.opp, self.proc = port, 1 - port, self.procs[port]
-        self.buf, self.sent, self.pads, self.errors = [], {}, {}, 0
+        self.buf, self.sent, self.pads, self.errors, self.model_ms = [], {}, {}, 0, []
 
     def warmup(self, n=0):
         pass   # the bot process compiles and warms up while it loads
@@ -249,6 +255,7 @@ class ServerBrain:
             for k in [k for k in d if k < F - 600]:
                 del d[k]
         ctrl = reply["ctrl"]
+        self.model_ms.append(reply["ms"])
         if ctrl is None or reply["frame"] != F:
             return None
         c = np.zeros((), _PAD)
@@ -351,7 +358,8 @@ class Match:
 
     def summary(self):
         c = sorted(self.compute) or [0]
-        return dict(matchId=self.step.get("matchId"), opponent=self.step.get("opponent"), stage=self.step.get("stage"),
+        m = sorted(getattr(self.brain, "model_ms", None) or [0])   # the bot process's own step, inside compute
+        return dict(model_p50=round(m[len(m) // 2], 2), model_p95=round(m[int(len(m) * .95)], 2), matchId=self.step.get("matchId"), opponent=self.step.get("opponent"), stage=self.step.get("stage"),
                     players=self.step.get("players"), port=self.step.get("port"), rtt_ms=getattr(self, "rtt_ms", None),
                     lead=self.brain.lead if self.started else None, lead_changes=self.lead_changes, decisions=len(self.compute),
                     compute_p50=round(c[len(c) // 2], 2), compute_p95=round(c[int(len(c) * .95)], 2),
