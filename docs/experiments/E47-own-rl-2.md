@@ -2,9 +2,9 @@
 id: E47
 title: Our own model: RL against itself, its past checkpoints and the opponents it still loses to
 date: 2026-12-12
-status: running
-result:
-verdict:
+status: done
+result: 2,000 steps; step 1,100 rates 1,917 in Dolphin at no delay (79 of 80, first in the league); step 1,800 wins 333 of 336 farm games and beats step 1,100 48 to 0
+verdict: the pool of itself, its past checkpoints and the opponents it still loses to works; step 1,800 is the base for the 2-frame runs
 runs: own-rl-2
 prs:
 follows: E46, E44
@@ -88,11 +88,26 @@ Running. `farm.rl_eval`, wins of 48 at no delay, first pool:
 | 1,200 | 47 | 45 | 48 | 46 | 48 |
 | 1,300 | 48 | 45 | 48 | 48 | 48 |
 | 1,400 | 44 | 45 | 43 | 46 | 48 |
+| 1,500 | 47 | 44 | 46 | 47 | 48 |
+| 1,600 | 43 | 46 | 42 | 47 | 48 |
+| 1,700 | 43 | 44 | 48 | 47 | 48 |
+| 1,800 | 46 | 48 | 47 | 48 | 48 |
+| 1,900 | 45 | 47 | 48 | 47 | 48 |
+| 2,000 | 43 | 48 | 47 | 47 | 48 |
 
 Against this run's own step 1,100: 20 of 48 at step 1,100 (itself), then 30, 37, 40 at steps 1,200, 1,300, 1,400. Self-play alone keeps improving it against its past self while the outside opponents hold.
+
+Steps 1,500 to 2,000 against step 1,100: 44, 44, 45, 48, 47, 48 of 48. Against step 600: 47, 47, 47, 48, 45, 48. The run ended at step 2,000 on 12-15; entropy 0.64 to 0.69 over the last 500 steps.
 
 Entropy 0.57 to 0.66 throughout, no fall. Steps 700 on are with the pool of the first refresh.
 
 **Dolphin league, step 1,100, no delay** (16 games each, 12-14): 15 against Arena Fox, 16 against each of `yoshi-rl-1` step 1,000, `yoshi-rl-1` step 400, Phillip's anti-Yoshi Fox and Phillip's Yoshi. **1,917 Elo over 80 games, first in the league,** ahead of Arena Fox (1,508) and `yoshi-rl-1` (1,451). With 79 wins of 80 the Elo is a lower bound more than a measure.
 
 ## Verdict
+
+**The pool works: itself, its own past checkpoints, and only the outside opponents it still loses to.** From a model that rated 1,473 the run reached first place in the Dolphin league at no delay by step 1,100, and kept improving against its own past through step 1,800 with no fall in entropy.
+
+- Best checkpoint: step 1,800 (333 of 336 over the seven farm opponents; step 2,000 has 329). It is the start of E51.
+- The farm opponents are saturated: every one is at 43 or more of 48, so later checkpoints can only be told apart by playing each other.
+- At 2 frames the same model is far weaker (E48: 1,167), which E49 traced to the shifted credit and E51 follows up.
+- Not measured: Dolphin for any checkpoint after step 1,100.
