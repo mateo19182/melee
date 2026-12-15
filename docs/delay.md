@@ -89,10 +89,13 @@ Recommended order: A, then B on top of A's result, with C held until we know our
 Decided 2026-12-15: the 2-frame bot served from us-east-1 comes first. A bot at about 12 frames, a human's reaction time and close to what this server gets on stomped, is a later project. What we know going in:
 
 - **Explicit prediction is out.** At 10 frames the guessed present is right on 42% of frames and the no-delay model loses 62 of 64 (E50). Over a window as long as a reaction time the opponent makes new decisions, so a better predictor cannot close this.
-- **The policy has to be trained under the delay,** so that it hedges and commits to safer options. Phillip does this at 18 frames. Our earlier ladders (E33) stalled at 6 to 8 frames, but they ran with Faynt's model, which has no delay input, and before the credit fix; neither is settled for our own model.
+- **The policy has to be trained under the delay,** so that it hedges and commits to safer options. Phillip does this at 18 frames.
+- **Our earlier tries may have failed for a reason now fixed.** Faynt's model on a delay ladder stalled at 6 to 8 frames (E33; no delay input). Our own older base at 12 frames stalled at 552 Elo after 1,500 RL steps (E37, E38), and the track was stopped as "model too fragile". Those runs shifted the credit, which E49 has since shown is what makes RL under delay fall apart. Not verified that this was their cause.
+- **Today's base cannot be told more than 4 frames.** It was trained on delays 0 to 4 (name codes 35 to 39 for a winning Master). Anything longer needs the imitation stages rerun with the wider delay set (the older 0-and-12 base still exists).
 - **First tests, cheapest first:**
-  1. Rate today's models at 4, 6 and 10 frames told the delay (name codes 39, 41, 45). E50 only ran look-ahead there.
-  2. RL with unshifted credit at 4, then 6, then 10 to 12 frames, each from the last. This is E49's recipe and needs no new code.
-  3. Teacher features: train the delayed policy's trunk to match what the no-delay model computes from the true present, before RL. The simulator gives unlimited pairs. The teacher never hedges, so RL must follow.
-  4. HAL-style chunking: the policy outputs its next several pads at once and the first d are fixed. It needs the base retrained, so it comes last. E16 and E22 are the yardstick: HAL itself falls from 400 to 90–180 Elo at 3 to 10 frames.
+  1. Rate today's models at 3 and 4 frames told the delay, and run E49's recipe (RL, credit not shifted) at 4. No new code; shows how fast strength falls with delay once RL works.
+  2. Rerun E37's 12-frame RL on the old 0-and-12 base with `--no-shift`. A few hundred steps tell whether the credit was what stopped that track.
+  3. If so: imitation with delays up to 12 on the current recipe, then RL up a ladder 4, 6, 8, 12.
+  4. Teacher features: train the delayed policy's trunk to match what the no-delay model computes from the true present, before RL. The simulator gives unlimited pairs. The teacher never hedges, so RL must follow.
+  5. HAL-style chunking: the policy outputs its next several pads at once and the first d are fixed. It needs the base retrained, so it comes last. E16 and E22 are the yardstick: HAL itself falls from 400 to 90–180 Elo at 3 to 10 frames.
 - **Judge** at the trained delay against Phillip's agents, which play at 18 frames, and in Dolphin against the league.
