@@ -19,9 +19,10 @@ F + 1 + N. `N` is fixed; `STEP:N,STEP:N,...` is a curriculum (from each STEP on,
 `N1,N2,...` is a ladder: it moves to the next delay once the learner has won at least W of its games against the
 pool's farm players (--judge: only those of these kinds) over the last --window steps at the current one (the level
 is kept in last.pt). With delay the model reads its own last chosen pad as its controller (as at delay 0) rather than
-the applied one, which is N frames older; --no-own turns that off. An action's advantage is the one measured on
-the frame it lands on (`learner.shift`); --no-shift keeps the credit of the frame it was chosen on, as the runs
-before E36 did.
+the applied one, which is N frames older; --no-own turns that off. With its own pads read, the policy and the value
+net know what is pending, so an action keeps the advantage of the frame it was chosen on. --shift (the default
+without own pads) credits it with the advantage of the frame it lands on (`learner.shift`); with own pads that
+pairs each choice with noise and the policy only grows more random (E49).
 
 Our own models (train/own) need --name CODE (`python -m own.data 0,12`: 18 at no delay, 19 at 12 frames for a pro
 winner) and --items 4, for the learner and the reference alike.
@@ -395,8 +396,8 @@ def main():
                     "but self)")
     ap.add_argument("--own", action=argparse.BooleanOptionalAction, default=None,
                     help="read its own last chosen pad as its controller (default: on when there is delay)")
-    ap.add_argument("--shift", action=argparse.BooleanOptionalAction, default=True,
-                    help="credit an action with the advantage of the frame it lands on")
+    ap.add_argument("--shift", action=argparse.BooleanOptionalAction, default=None,
+                    help="credit an action with the advantage of the frame it lands on (default: off with --own)")
     ap.add_argument("--name", type=int, help="name code told to the learner and the reference (our own models)")
     ap.add_argument("--items", type=int, default=0, help="item limit of the model's data (our own models: 4)")
     ap.add_argument("--seat-groups", type=int, default=1,
@@ -416,6 +417,8 @@ def main():
 
     if a.own is None:
         a.own = any(d for _, d in schedule)
+    if a.shift is None:
+        a.shift = not a.own
     if a.check:
         a.value_warmup, a.zero_steps = 0, 10**9
 
