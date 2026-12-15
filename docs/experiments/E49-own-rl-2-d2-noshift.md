@@ -2,9 +2,9 @@
 id: E49
 title: RL under delay: is the shifted credit what degrades it?
 date: 2026-12-15
-status: running
-result:
-verdict:
+status: done
+result: without the shift the run stays stable (drift 0.064 at step 200 against 0.351) and wins 47, 48, 48, 48 of 48 at step 150 (start 34, 47, 46, 40)
+verdict: the shifted credit was the cause; RL at a delay with `own` runs with --no-shift
 runs: own-rl-2-d2-noshift
 prs:
 follows: E48, E45, E43
@@ -38,4 +38,23 @@ Under delay the policy leaves its start seven times faster and gets more random,
 
 ## Result
 
+Same run as E48 with `--no-shift`, 200 steps at 2 frames. Wins of 48 against Phillip's anti-Yoshi Fox, Phillip's Yoshi, Phillip's Master Fox and Faynt's line at 2 frames:
+
+| Step | No shift (this run) | Shifted (E48) | Randomness, no shift / shifted | Drift, no shift / shifted |
+|---|---|---|---|---|
+| 0 | 34, 47, 46, 40 | same | | |
+| 50 | 38, 48, 47, 35 | 37, 47, 48, 42 | 0.75 / 0.76 | 0.014 / 0.015 |
+| 100 | 43, 47, 48, 48 | 37, 47, 45, 41 | 0.75 / 1.06 | 0.038 / 0.093 |
+| 150 | **47, 48, 48, 48** | 38, 44, 48, 39 | 0.79 / 1.13 | 0.054 / 0.234 |
+| 200 | 44, 47, 48, 48 | 27, 47, 44, 38 | 0.76 / 1.09 | 0.064 / 0.351 |
+
+- Randomness is the policy's entropy and drift its KL from the starting policy.
+- Step 100 has been live on stomped.dev at 2 frames since 2026-12-15, served from us-east-1: 18 wins and 5 losses in its first 23 full matches, no missed frames.
+
 ## Verdict
+
+**The shifted credit was what degraded RL under delay.** With the policy and the value net both reading the pending pads, the advantage at a frame already belongs to the pad chosen at that frame; moving it by the delay pairs each choice with noise, and the policy only grows more random.
+
+- `--no-shift` is how any run with a delay and `own` is launched from now on.
+- Best checkpoint: step 150 (191 of 192). The anti-Yoshi Fox went from 34 to 47 of 48.
+- Not measured: Dolphin at 2 frames (E48's start rated 1,167), and whether Faynt's own delay run (E33) failed for the same reason; it had no shift.
