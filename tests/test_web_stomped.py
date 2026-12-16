@@ -1,4 +1,8 @@
 """The stomped proxy serves kept replays without calling stomped and refuses ids that are not stomped ids."""
+import os
+
+os.environ.setdefault("STOMPED_KEEP_MINE", "0")
+
 from starlette.testclient import TestClient
 
 from melee_llm.web import server, stomped

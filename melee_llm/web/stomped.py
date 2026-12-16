@@ -2,11 +2,14 @@
 
 stomped's API is public but sends no CORS headers, so the browser reads it through here. Each upstream answer
 is cached for a few seconds and shared by every viewer, so upstream traffic depends on how often pages poll,
-not on how many viewers there are. A replay is downloaded only when someone opens it, once, then kept.
+not on how many viewers there are. Our bot's replays are fetched in the background as its matches end; any
+other replay is downloaded only when someone opens it, once, then kept.
 """
 from __future__ import annotations
 
 import asyncio
+import logging
+import os
 import re
 import time
 from pathlib import Path
@@ -17,6 +20,8 @@ from melee_llm.paths import STOMPED_REPLAYS
 
 API = "https://api.stomped.dev"
 ID = re.compile(r"^[A-Za-z0-9_-]{4,24}$")
+MINE = os.environ.get("STOMPED_BOT", "XBhi80wA")  # m19182-yoshi
+MINE_EVERY_S = 300
 DOWNLOAD_GAP_S = 2.1  # stomped allows 30 replay downloads a minute; stay under it
 
 _client = httpx.AsyncClient(base_url=API, timeout=httpx.Timeout(20.0, connect=5.0),
@@ -115,3 +120,18 @@ async def replay(mid: str) -> Path:
         tmp.write_bytes(r.content)
         tmp.replace(p)
         return p
+
+
+async def keep_mine() -> None:
+    """Every few minutes, fetch the replays of our bot's newest finished matches that are not kept yet."""
+    while True:
+        try:
+            page = await matches(MINE, limit=50)
+            for m in page.get("matches", []):
+                if m.get("status") == "completed" and m.get("replayBytes") and not cached_replay(m["id"]):
+                    await replay(m["id"])
+        except Upstream as e:
+            await asyncio.sleep(e.retry_after or 0)
+        except Exception as e:  # keep the loop alive through network trouble
+            logging.warning("stomped: fetching our replays failed: %s", e)
+        await asyncio.sleep(MINE_EVERY_S)

@@ -7,6 +7,7 @@ Anyone can browse and queue limited matches; settings, cancelling and the paid v
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import re
@@ -513,7 +514,15 @@ routes = [
                                                         headers={"Cache-Control": "no-cache"})),
 ]
 
-app = Starlette(routes=routes)
+@contextlib.asynccontextmanager
+async def lifespan(_):
+    task = asyncio.create_task(stomped.keep_mine()) if os.environ.get("STOMPED_KEEP_MINE", "1") != "0" else None
+    yield
+    if task:
+        task.cancel()
+
+
+app = Starlette(routes=routes, lifespan=lifespan)
 
 
 def main() -> None:
