@@ -22,6 +22,8 @@ E49 showed that RL at 2 frames works once the credit is not shifted: 200 steps t
 - `--name 37 --items 4 --delay 2 --lr 6e-5 --seat-groups 2 --steps 800`, own pads read, credit not shifted (now the default with own pads).
 - Pool of 64 lanes: itself 30; Phillip's anti-Yoshi agents (Fox 8, Falco 4, Marth 4, Sheik 2, Peach 2, Yoshi 2); the live bot (E49 step 150) 4; Faynt's line at 2 frames 2; Faynt's Arena Fox 3 and Falco 3. Fox and Falco are weighted up because the live bot's losses are to a Fox and a Falco.
 
+**Pool change at step 475 (12-16).** Step 350 went live on stomped.dev, where every loss but three in 134 matches was to two bots, a Fox and a Falco ranked 2 and 3. `train/own/eval-foxfalco.sh` played step 350 at 2 frames against the 17 Fox and Falco models we have, 48 games each: 46 or more against every Phillip agent and every Faynt 75M or Expert model, 43 against Faynt's 10M Arena Fox and 44 against its Falco. So nothing local is close to those two bots; the Arena Fox and Falco are the least beaten and get 8 lanes each. New pool: itself 30; Arena Fox 8 and Falco 8; step 350 4; E49 step 150 2; Phillip's Fox 4, Falco 2, Marth 2, Sheik 1, Peach 1, Yoshi 1; Faynt's line at 2 frames 1.
+
 What changes against E49: the starting model, the length and the pool.
 
 ## Judged by
