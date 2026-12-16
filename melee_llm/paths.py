@@ -15,6 +15,7 @@ DATA = Path(os.environ.get("MELEE_WEB_DATA", ROOT / "data"))
 VOICE_HEARTBEAT = DATA / "voice-listeners"  # touched by Live pages with the commentator voice on
 DB = DATA / "web.sqlite"
 JOBS = REPLAYS / "jobs"  # one dir per web job: replays, decision logs, results.jsonl, output.log
+STOMPED_REPLAYS = Path(os.environ.get("STOMPED_REPLAYS", "/mnt/data/melee/stomped-replays"))  # stomped.dev replays, kept once opened
 ARENA = DATA / "arena"  # learned-bot arena: results.jsonl, standings.json
 BOTWRITER = Path(os.environ.get("BOTWRITER_HOME", Path.home() / ".local/share/melee-llm/botwriter"))
 ISO = os.environ.get("MELEE_ISO", str(Path.home() / "melee.iso"))
