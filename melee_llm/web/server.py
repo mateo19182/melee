@@ -23,7 +23,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from melee_llm.paths import DATA, REPLAYS, ROOT, VOICE_HEARTBEAT
-from melee_llm.web import auth, docs, games, jobs, logs, registry, specs, training
+from melee_llm.web import auth, docs, games, jobs, logs, registry, specs, stomped, training
 
 STATIC = Path(__file__).parent / "static"
 SLIPPILAB = ROOT / "vendor/slippilab/dist"
@@ -362,6 +362,47 @@ async def api_replay(request: Request) -> Response:
     return FileResponse(g["path"], media_type="application/octet-stream")
 
 
+# --------------------------------------------------------------------------- API: stomped.dev
+
+def _stomped(fn):
+    async def handler(request: Request) -> Response:
+        try:
+            return ok(await fn(request))
+        except stomped.Upstream as e:
+            return ok({"error": str(e)}, 404 if e.status == 404 else 502)
+        except httpx.HTTPError as e:
+            return ok({"error": f"stomped unreachable: {type(e).__name__}"}, 502)
+    return handler
+
+
+def _stomped_id(request: Request) -> str:
+    mid = request.path_params["id"]
+    if not stomped.ID.match(mid):
+        raise stomped.Upstream(404)
+    return mid
+
+
+async def api_stomped_matches(request: Request):
+    q = request.query_params
+    bot, before = q.get("bot", ""), q.get("before", "")
+    if (bot and not stomped.ID.match(bot)) or (before and not stomped.ID.match(before)):
+        raise stomped.Upstream(404)
+    return await stomped.matches(bot, before, int(q.get("limit", 50)))
+
+
+async def api_stomped_replay(request: Request) -> Response:
+    try:
+        path = await stomped.replay(_stomped_id(request))
+    except stomped.Upstream as e:
+        if e.status == 429:
+            return PlainTextResponse("stomped's replay limit; try again shortly", status_code=503,
+                                     headers={"Retry-After": str(int(e.retry_after or 10))})
+        return PlainTextResponse("no replay (yet)" if e.status == 404 else str(e), status_code=404 if e.status == 404 else 502)
+    except httpx.HTTPError:
+        return PlainTextResponse("stomped unreachable", status_code=502)
+    return FileResponse(path, media_type="application/octet-stream", headers={"Cache-Control": "public, max-age=86400"})
+
+
 async def api_arena(_: Request) -> Response:
     return ok(await blocking(games.arena))
 
@@ -416,7 +457,7 @@ async def api_doc(request: Request) -> Response:
 
 
 SPA = ["/", "/bench", "/bench/{id:path}", "/live", "/matches", "/matches/{id}", "/launch", "/jobs", "/job/{id}", "/games", "/game/{id}", "/arena", "/coach", "/botwriter",
-       "/botwriter/{id}", "/ladder/{name}", "/play", "/training", "/brute", "/docs", "/docs/{name}"]
+       "/botwriter/{id}", "/ladder/{name}", "/play", "/training", "/brute", "/stomped", "/stomped/{id}", "/docs", "/docs/{name}"]
 
 routes = [
     *[Route(p, index) for p in SPA],
@@ -441,6 +482,11 @@ routes = [
     Route("/api/games", api_games),
     Route("/api/games/{id}", api_game),
     Route("/api/replay/{id}/{name}", api_replay),
+    Route("/api/stomped/leaderboard", _stomped(lambda _: stomped.leaderboard())),
+    Route("/api/stomped/live", _stomped(lambda _: stomped.live())),
+    Route("/api/stomped/matches", _stomped(api_stomped_matches)),
+    Route("/api/stomped/matches/{id}", _stomped(lambda r: stomped.match(_stomped_id(r)))),
+    Route("/api/stomped/replay/{id}.slp", api_stomped_replay),
     Route("/api/arena", api_arena),
     Route("/api/coach", api_coach),
     Route("/api/botwriter/sessions", api_sessions),

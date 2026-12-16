@@ -17,6 +17,7 @@ const routes = [
   [/^\/play$/, () => import("./pages/play.js")],
   [/^\/training$/, () => import("./pages/training.js")],
   [/^\/brute$/, () => import("./pages/brute.js")],
+  [/^\/stomped(\/(?<id>[\w-]+))?$/, () => import("./pages/stomped.js")],
   [/^\/docs(\/(?<name>[\w-]+))?$/, () => import("./pages/docs.js")],
 ];
 
