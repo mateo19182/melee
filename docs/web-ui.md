@@ -2,7 +2,7 @@
 
 https://melee.m19182.dev serves `melee_llm/web/` from 127.0.0.1:8770 through a Cloudflare Tunnel. The site is public:
 
-- **Visitors** can browse everything and queue matches within limits (`specs.public_errors`): Haiku or Sonnet models only, no Jev players or extra player options, at most 3 games per match, at most 2 matches waiting.
+- **Visitors** can browse everything and queue matches within limits (`specs.public_errors`): no LLM players or LLM coaches (the random coach is allowed), no Jev players or extra player options, at most 3 games per match, at most 2 matches waiting.
 - **The owner** signs in at `/login` through Cloudflare Access (`melee_llm/web/auth.py`). Requests that do not come through Cloudflare (scripts and tools on this machine) also count as the owner, so the server refuses to bind all interfaces.
 - **Owner-only controls** (Commentator, "Arena fills idle time", "Start now", Cancel) are hidden from visitors, and the server refuses them: 403 for a setting or a cancel, and "Start now" is dropped from a visitor's match (`tests/test_web_public.py`).
 

@@ -170,7 +170,7 @@ export default async function launch(root, _params, signal) {
 
   mount(root, h("div.pagehead", {}, h("h1", {}, "Launch a match"),
     h("div.lede", {}, "Live jobs take display :99 in order; the arena fills the slot when the queue is empty. Fast jobs run headless, up to 4 at once.",
-      admin ? null : ` Anyone can queue a match: up to ${maxGames} games, Haiku or Sonnet for the LLM players, while fewer than ${cat.limits.queue} are waiting.`)),
+      admin ? null : ` Anyone can queue a match: up to ${maxGames} games, no LLM players, while fewer than ${cat.limits.queue} are waiting.`)),
   h("div.launch-grid", {}, p1, h("div.vs-mark", {}, "VS"), p2), matchBox,
   h("div.section-title", {}, h("h2", {}, "Queue & history")), h("div.card", {}, jobsBox));
   renderAll();

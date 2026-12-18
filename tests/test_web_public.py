@@ -75,7 +75,7 @@ def test_login_keeps_the_access_token(client):
     assert r.headers["location"] == "/" and "set-cookie" not in r.headers
 
 
-def match(p1="llm_paused:claude-haiku-4-5-20251001", p2="cpu:5", games=1, **kw):
+def match(p1="coach:random,body=reyn", p2="cpu:5", games=1, **kw):
     return {"p1": p1, "p2": p2, "char1": "FOX", "char2": "FALCO", "stage": "BATTLEFIELD", "mode": "paused",
             "games": games, "dry_run": True, **kw}
 
@@ -83,9 +83,10 @@ def match(p1="llm_paused:claude-haiku-4-5-20251001", p2="cpu:5", games=1, **kw):
 def test_visitor_launch_limits(client, monkeypatch):
     post = lambda body, h=VISITOR: client.post("/api/jobs", json=body, headers=h)  # noqa: E731
     assert post(match()).status_code == 200
-    assert post(match(p1="coach:sonnet,body=reyn", p2="shine")).status_code == 200
-    for bad in (match(p1="llm_paused:claude-opus-5-5"), match(games=4), match(p1="jev_paused:jev-latest"),
-                match(p1="llm_paused:claude-haiku-4-5-20251001,interval=1")):
+    assert post(match(p1="cpu:9", p2="shine")).status_code == 200
+    for bad in (match(p1="llm_paused:claude-haiku-4-5-20251001"), match(p1="llm_live:"), match(p1="coach:haiku"),
+                match(p1="coach:,body=reyn"), match(games=4), match(p1="jev_paused:jev-latest"),
+                match(p1="coach:random,interval=1")):
         r = post(bad)
         assert r.status_code == 400 and r.json()["errors"], bad
     assert post(match(p1="llm_paused:claude-opus-5-5", games=10), {}).status_code == 200  # the operator, from this machine
@@ -97,8 +98,9 @@ def test_public_catalog(client):
     cat = client.get("/api/catalog", headers=VISITOR).json()
     kinds = {k["kind"]: k for k in cat["kinds"]}
     assert "jev_paused" not in kinds and "coach_jev" not in kinds
-    assert kinds["llm_paused"]["arg"]["options"] == ["claude-haiku-4-5-20251001", "claude-sonnet-5-5"]
-    assert "random" in kinds["coach"]["arg"]["options"] and "options" not in kinds["coach"]
+    assert "llm_paused" not in kinds and "llm_live" not in kinds and cat["models"] == []
+    assert kinds["coach"]["arg"] == {**kinds["coach"]["arg"], "options": ["random"], "default": "random"}
+    assert "options" not in kinds["coach"]
     assert cat["limits"]["games"] == specs.PUBLIC_GAMES
     assert "limits" not in client.get("/api/catalog").json()
 
