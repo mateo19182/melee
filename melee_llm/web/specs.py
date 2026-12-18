@@ -171,26 +171,24 @@ def catalog() -> dict:
 PUBLIC_GAMES = 3  # most games one visitor's job may ask for
 PUBLIC_QUEUE = 2  # visitors may queue a match while fewer jobs than this are waiting
 OPERATOR_KINDS = {"jev_live", "jev_paused", "coach_jev"}  # paid API outside the proxy
-
-
-def public_model(m: str) -> bool:
-    return "haiku" in m or "sonnet" in m or m == "random"  # the coach's "random" calls no LLM
+LLM_KINDS = ("llm_paused", "llm_live", "coach")
+PUBLIC_LLM_ARGS = ("random",)  # the coach's "random" calls no LLM; every model spends the shared proxy's quota
 
 
 def public_catalog(cat: dict) -> dict:
-    """The launcher as visitors see it: cheap models only, no Jev, no free-form player options."""
+    """The launcher as visitors see it: no LLM calls, no Jev, no free-form player options."""
     kinds = []
     for k in cat["kinds"]:
         if k["kind"] in OPERATOR_KINDS:
             continue
         k = {key: v for key, v in k.items() if key != "options"}
-        if k["kind"] in ("llm_paused", "llm_live", "coach"):
-            options = [m for m in k["arg"]["options"] if public_model(m)]
-            default = k["arg"]["default"] if public_model(k["arg"]["default"]) else (options[0] if options else "")
-            k["arg"] = {**k["arg"], "options": options, "default": default}
+        if k["kind"] in LLM_KINDS:
+            options = [m for m in k["arg"]["options"] if m in PUBLIC_LLM_ARGS]
+            if not options:
+                continue
+            k["arg"] = {**k["arg"], "options": options, "default": options[0]}
         kinds.append(k)
-    return {**cat, "kinds": kinds, "models": [m for m in cat["models"] if public_model(m)],
-            "limits": {"games": PUBLIC_GAMES, "queue": PUBLIC_QUEUE}}
+    return {**cat, "kinds": kinds, "models": [], "limits": {"games": PUBLIC_GAMES, "queue": PUBLIC_QUEUE}}
 
 
 def public_errors(spec: dict, waiting: int) -> list[str]:
@@ -206,9 +204,9 @@ def public_errors(spec: dict, waiting: int) -> list[str]:
         who = f"P{port} ({label(spec[f'p{port}'])})"
         if kind in OPERATOR_KINDS:
             errors.append(f"{who}: Jev players are operator-only")
-        elif kind in ("llm_paused", "llm_live", "coach"):
-            if head and not public_model(head):
-                errors.append(f"{who}: visitors can pick Haiku and Sonnet models")
+        elif kind in LLM_KINDS:
+            if head not in PUBLIC_LLM_ARGS:
+                errors.append(f"{who}: LLM players are operator-only")
             if any(o not in ("body=reyn", "body=hal") for o in opts if o):
                 errors.append(f"{who}: player options are operator-only")
     return errors
