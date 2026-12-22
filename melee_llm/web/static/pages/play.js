@@ -1,7 +1,7 @@
 // Play a bot yourself: locally with play.py for now; netplay from this page comes later (melee_llm/netplay).
 import { emptyState, h, link, mount } from "../lib.js";
 
-const CMDS = `cd melee-llm
+const CMDS = `cd melee
 ISO="$HOME/Downloads/Super Smash Bros. Melee (v1.02 NTSC).iso"
 
 # Our own bot: behaviour-cloned Yoshi

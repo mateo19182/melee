@@ -1,6 +1,6 @@
-# melee-llm
+# melee
 
-Experiments with LLMs playing Super Smash Bros. Melee through [libmelee](https://github.com/vladfi1/libmelee) (vladfi1's maintained fork, `pip install melee`) and Slippi Dolphin.
+Bots for Super Smash Bros. Melee: our own trained Yoshi, which plays on [stomped.dev](https://stomped.dev), and experiments with LLMs playing, coaching and writing bots. Everything runs through [libmelee](https://github.com/vladfi1/libmelee) (vladfi1's maintained fork, `pip install melee`) and Slippi Dolphin.
 
 ## Requirements
 
