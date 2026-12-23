@@ -2,9 +2,9 @@
 id: E51
 title: RL at 2 frames from the best no-delay model, unshifted credit
 date: 2026-12-15
-status: running
-result:
-verdict:
+status: done
+result: step 800 beats step 350 in 41 of 48 farm games; in Dolphin at 2 frames they win 93 of 94 and 96 of 96; live on stomped 153-11 and 222-12, rank 1 when stopped
+verdict: best 2-frame model, but step 800 does no better live than step 350 against the top Fox; the local pool is used up and the next lever is a copy of that bot
 runs: own-rl-3-d2
 prs:
 follows: E49, E47
@@ -35,4 +35,63 @@ What changes against E49: the starting model, the length and the pool.
 
 ## Result
 
+All 800 steps ran and stayed stable: entropy 0.74 to 0.80 throughout, KL from the start 0.13 at step 800.
+
+**The regular tests saturated from step 450:** 46 to 48 of 48 against the two Phillip Foxes, Phillip's Yoshi and Faynt's line, 42 to 47 against E49 step 150. So the checkpoints also played step 350, which was live, and Faynt's Arena Fox and Falco (48 games each, 2 frames, 12-17):
+
+| Step | Step 350 | Arena Fox | Arena Falco |
+|---|---|---|---|
+| 0 | 0 | 36 | 39 |
+| 200 | 11 | 35 | 43 |
+| 400 | 30 | 42 | 42 |
+| 500 | 38 | 43 | 46 |
+| 600 | 40 | 47 | 48 |
+| 700 | 39 | 46 | 47 |
+| 800 | 41 | 48 | 47 |
+
+Most of the gain over step 350 is there by step 500.
+
+**Dolphin league at 2 frames** (`train/own/rl3-dolphin.sh`, 16 games against each, 12-23):
+
+| Opponent | Step 800 | Step 350 | E48's start |
+|---|---|---|---|
+| CPU 9 Fox | 16 | 16 | 16 |
+| HAL's aMSa Yoshi | 15 of 15 | 16 | 16 |
+| Phillip's Master Fox | 15 of 15 | 16 | 15 |
+| Phillip's anti-Yoshi Fox | 16 | 16 | 9 |
+| Phillip's Yoshi | 16 | 16 | 14 |
+| Faynt's Arena Fox | 15 | 16 | not played |
+| **Elo** | **1,553 (94 games)** | **1,639 (96 games)** | 1,146 (80 games) |
+
+Dolphin failed to start for the two missing games. All three Elo figures come from the same fit. With one loss in 190 games the panel no longer separates the two checkpoints, and their Elo is a lower bound.
+
+**Live on stomped.dev at 2 frames:** step 350 from 12-16 to 12-17 and briefly on 12-22, step 800 from 12-22 to 12-23. The bot was rank 1 (rating 59.7) when stopped on 12-23.
+
+| | Step 350 | Step 800 |
+|---|---|---|
+| All matches | 222-12 | 153-11 |
+| `ligma fox` | 24-8 | 18-6 |
+| `dragon` (Falco) | 28-3 | 20-3 |
+| `nescio-falco1` | 1-0 | 10-0 |
+
+**Where `ligma fox` beats us** (`python -m own.stomped_stages "ligma fox"`, 56 matches, both checkpoints):
+
+| Stage | Record | Against everyone else | Damage a minute, dealt / taken | Its back air + up air |
+|---|---|---|---|---|
+| Final Destination | 12-0 | 69-2 | 226 / 159 | 36 |
+| Fountain of Dreams | 10-1 | 58-2 | 178 / 165 | 60 |
+| Dream Land | 9-1 | 58-1 | 170 / 164 | 57 |
+| Pokemon Stadium | 4-2 | 45-0 | 178 / 167 | 66 |
+| Yoshi's Story | 6-5 | 59-4 | 181 / 172 | 70 |
+| Battlefield | 1-5 | 44-0 | 150 / 191 | 73 |
+
+Its aerials do twice the damage on Battlefield and Yoshi's Story as on Final Destination, which has no platforms. Its up smash takes about 6 in 10 of our stocks on every stage.
+
+**The farm does not show this:** step 800 against Faynt's Arena Fox, 96 games a stage, wins 93 on Battlefield, 92 on Yoshi's Story and 92 on Final Destination.
+
 ## Verdict
+
+- **Best 2-frame line so far:** both checkpoints are far ahead of our earlier 2-frame model in Dolphin, and the bot reached rank 1 on stomped. Only the farm puts step 800 ahead of step 350.
+- **Beating step 350 in 41 of 48 farm games did not show live:** both win 75% against `ligma fox` and about 90% against `dragon`. Strength against our own line and our local opponents no longer predicts results against the best stomped bots.
+- **Battlefield is a problem against `ligma fox`, not a general one.** Six matches there is a small sample; the platform pattern rests on all 56.
+- **More steps on this pool are unlikely to fix it.** No local Fox punishes platforms the way that bot does. The next lever is a copy of it, trained on its public replays, as an opponent.
