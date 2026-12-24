@@ -111,22 +111,30 @@ def entropy(p):
 
 
 class Value(torch.nn.Module):
-    """V(history): a small Faynt-architecture backbone with its own encoder and a scalar head."""
+    """V(history): a small Faynt-architecture backbone with its own encoder and a scalar head. With `opponents`, it is
+    also told which of the pool's opponents each seat faces, which the policy never sees."""
 
-    def __init__(self, model):
+    def __init__(self, model, layers=2, width=128, opponents=0):
         super().__init__()
-        cfg = dataclasses.replace(model.config.to_native_config(), n_layers=2, d_model=128, d_ff=256, n_heads=2,
+        cfg = dataclasses.replace(model.config.to_native_config(), n_layers=layers, d_model=width, d_ff=2 * width,
+                                  n_heads=width // 64,
                                   n_kv_heads=1, head_dim=64, compute_dtype="float32")
         net = native(model.policy).MeleePolicy(cfg)
         self.encoder, self.backbone, self.codec = net.encoder, net.backbone, net.codec
-        self.head = torch.nn.Linear(128, 1)
+        self.head = torch.nn.Linear(width, 1)
         torch.nn.init.zeros_(self.head.weight)
         torch.nn.init.zeros_(self.head.bias)
+        self.who = torch.nn.Embedding(opponents, 32) if opponents else None
+        self.mix = torch.nn.Sequential(torch.nn.Linear(width + 32, width), torch.nn.SiLU()) if opponents else None
 
-    def forward(self, game, prev, reset, valid):
+    def forward(self, game, prev, reset, valid, opponent=None):
         encoded = self.encoder(game, native(self.backbone)._controller_labels(self.codec, prev))
         hidden, _ = self.backbone(encoded, reset_mask=reset, padding_mask=valid)
-        return self.head(hidden.float())[..., 0]
+        hidden = hidden.float()
+        if self.who is not None:
+            who = self.who(opponent)[:, None].expand(-1, hidden.shape[1], -1)
+            hidden = self.mix(torch.cat([hidden, who], -1))
+        return self.head(hidden)[..., 0]
 
 
 def returns(reward, done, value, bootstrap, gamma):

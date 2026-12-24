@@ -80,4 +80,5 @@ Loss is validation loss, summed over the four controller heads. "vs CPU 9" is wi
 | [E51](E51-own-rl-3-d2.md) | 12-15 | done | RL at 2 frames from the best no-delay model, unshifted credit | step 800 beats step 350 in 41 of 48 farm games; in Dolphin at 2 frames they win 93 of 94 and 96 of 96; live on stomped 153-11 and 222-12, rank 1 when stopped | best 2-frame model, but step 800 does no better live than step 350 against the top Fox; the local pool is used up and the next lever is a copy of that bot |
 | [E52](E52-own-fox-exploiter.md) | 12-24 | running | A Fox trained only to beat our Yoshi |  |  |
 | [E53](E53-own-fox-copy.md) | 12-24 | done | Copies of ligma fox and nescio-fox1 from their public replays | copies win 7 (ligma fox) and 1 (nescio-fox1) of 96 against E51 step 800; Yoshi's down smash still hits 75% and 66% of the time | too weak to practise against, and a longer run overfits; dropped for a Fox trained by RL against our Yoshi (E52) |
+| [E54](E54-own-rl-4-d2.md) | 12-24 | planned | Yoshi learns the matchup against our own Fox |  |  |
 <!-- index:end -->
