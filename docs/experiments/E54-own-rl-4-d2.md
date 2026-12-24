@@ -2,7 +2,7 @@
 id: E54
 title: Yoshi learns the matchup against our own Fox
 date: 2026-12-24
-status: planned
+status: running
 result:
 verdict:
 runs: own-rl-4-d2
@@ -19,7 +19,7 @@ follows: E51, E52
 `farm.rl own-rl-4-d2`, started when E52's 2-frame Fox is done:
 
 - Start and reference: E51 step 800. `--name 37 --items 4 --delay 2 --lr 6e-5 --seat-groups 2 --steps 800`, as in E51.
-- Pool of 64 lanes: itself 14; E52's Fox at no delay 12 and at 2 frames 18; Faynt's Arena Fox 3 and Falco 4; E51 step 800 3; Phillip's Falco 3, Marth 3, Sheik 2, Peach 1, Yoshi 1.
+- Pool of 64 lanes: itself 14; E52's Fox at no delay (`own-fox-x1` step 100) 12 and at 2 frames (`own-fox-x2` step 100) 18; Faynt's Arena Fox 3 and Falco 4; E51 step 800 3; Phillip's Falco 3, Marth 3, Sheik 2, Peach 1, Yoshi 1.
 - **A bigger critic that is told its opponent:** `--critic 4x256 --critic-opponent`. The policy, and so the live bot, does not change.
 
 **The critic test** (`train/own/critic-test.sh`): three critics, 20 value-only steps each on the same games, step 800 against a pool like the one above. Mean value loss over the last 5 steps:
