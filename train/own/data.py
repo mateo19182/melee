@@ -10,6 +10,7 @@ whether they won the game. In play we pick the code: `python -m own.data 0,1,2,3
 Validation is `held_out`: one window from each side of every sixth game of the validation split, kept with the frames
 after it so that the same window is scored at every delay.
 """
+import collections
 import json
 import random
 from multiprocessing import Pool
@@ -19,7 +20,7 @@ import numpy as np
 import torch
 from farm.common import LIVE
 
-from . import hal
+from . import hal, slp
 from .mds import read_shard
 
 ROOT = Path("/mnt/data/melee/hal-mds")
@@ -63,7 +64,8 @@ def windows(frames, labels, delays, rng):
         yield dict(frames=frames[s:s + WINDOW], pad=frames["pad"][s + d:s + d + WINDOW],
                    target=frames["pad"][s + d + 1:s + d + 1 + WINDOW],
                    meta=np.array([labels["character"], labels["opponent"], labels["stage"], hal.FIRST_FRAME + s,
-                                  code(delays, d, labels["rank"], labels["won"]), delays.index(d)], np.int32))
+                                  labels.get("name", code(delays, d, labels["rank"], labels["won"])),
+                                  delays.index(d)], np.int32))
 
 
 class Windows(torch.utils.data.IterableDataset):
@@ -121,6 +123,33 @@ class Windows(torch.utils.data.IterableDataset):
                         yield collate(take[i:i + self.batch])
 
 
+class Copies(Windows):
+    """Shuffled windows of the bots in `spec` (own.slp.games), each told its own name code. Bots with fewer replays
+    are repeated so that every code gets about the same share of the games."""
+
+    def __init__(self, spec, delays, batch, seed=0, buffer=2048, mix=16):
+        rows, _ = slp.split(slp.games(spec))
+        count = collections.Counter(c for *_, c in rows)
+        self.files = [r for r in rows for _ in range(round(max(count.values()) / count[r[2]]))]
+        self.delays, self.batch, self.seed, self.buffer = tuple(delays), batch, seed, buffer
+        self.mix, self.boost = mix, 1
+
+    def shard(self, path, port, name):
+        frames, labels = slp.side(path, port)
+        yield frames, dict(labels, name=name)
+
+
+def held_copies(spec):
+    """The held-out games of `spec` as `held_out` gives them, a window every 512 frames, with each one's name code."""
+    frames, labels = [], []
+    for path, port, name in slp.split(slp.games(spec))[1]:
+        f, lab = slp.side(path, port)
+        for s in range(0, len(f) - WINDOW - MARGIN - 1, 512):
+            frames.append(f[s:s + WINDOW + MARGIN + 1])
+            labels.append([lab["character"], lab["opponent"], lab["stage"], hal.FIRST_FRAME + s, 0, lab["won"], name])
+    return dict(frames=np.stack(frames), labels=np.array(labels, np.int32))
+
+
 def _pack(**arrays):
     """Record arrays of one batch -> tensors: the records as bytes (`tensors` reads them back), `meta` as it is."""
     return {k: torch.from_numpy(np.ascontiguousarray(v).view(np.uint8).reshape(len(v), -1) if k != "meta" else v)
@@ -173,14 +202,15 @@ def held_out(every=6, character=None):
 def at_delay(held, rows, delays, delay):
     """Rows of the validation set as one batch read at `delay`."""
     f, labels = held["frames"][rows], held["labels"][rows]
-    codes = [code(delays, delay, rank, won) for rank, won in labels[:, 4:6]]
+    codes = labels[:, 6] if labels.shape[1] > 6 else [code(delays, delay, rank, won) for rank, won in labels[:, 4:6]]
     meta = np.column_stack([labels[:, :4], codes, np.full(len(f), delays.index(delay))]).astype(np.int32)
     return _pack(frames=f[:, :WINDOW], pad=f["pad"][:, delay:delay + WINDOW],
                  target=f["pad"][:, delay + 1:delay + 1 + WINDOW], meta=meta)
 
 
-def loader(split, delays, batch, workers, **kw):
-    return torch.utils.data.DataLoader(Windows(split, delays, batch, **kw), batch_size=None, num_workers=workers,
+def loader(split, delays, batch, workers, copy=None, **kw):
+    source = Copies(copy, delays, batch, seed=kw["seed"]) if copy else Windows(split, delays, batch, **kw)
+    return torch.utils.data.DataLoader(source, batch_size=None, num_workers=workers,
                                        prefetch_factor=4 if workers else None, persistent_workers=bool(workers))
 
 

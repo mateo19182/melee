@@ -2,6 +2,8 @@
 
     PYTHONPATH=. <Faynt venv>/python -m own.train RUN [--delays 0,1,2,3,4] [--frames 6.5e9]
     ... -m own.train RUN --init <weight folder> --character YOSHI [--boost 2] --scale 0.1     fine-tune on one character
+    ... -m own.train RUN --init <weight folder> --copy "ligma fox:50,nescio-fox1:51" --name-from 37 --delays 2 \
+            --scale 0.1     imitate bots from their stomped.dev replays, each under its own name code (own.slp)
 
 RUN is a folder under data/train/runs. Checkpoints are Faynt weight folders (`ckpt/step-N`), so `farm` and the live
 bot load them as `faynt:<folder>`; `last.pt` resumes the run. The name code the model is told carries the window's
@@ -47,6 +49,16 @@ def build(base=BASE, names=data.CODES, compute="float32"):
                                compute_dtype=compute)
     config.training_stage, config.checkpoint_step, config.provenance = "own-bc", 0, {}
     return AutoModel.from_config(config, trust_remote_code=True)
+
+
+def start_names(model, codes, source):
+    """Make the unused name codes `codes` mean what `source` means, by copying its input weights."""
+    encoder = model.policy.encoder
+    first = encoder.output_dim - sum(encoder.codec.vocabulary_sizes) - data.CODES
+    w, = (p for p in model.parameters() if p.dim() == 2 and p.shape[1] == encoder.output_dim)
+    with torch.no_grad():
+        for c in codes:
+            w[:, first + c] = w[:, first + source]
 
 
 def optimizers(model, muon_lr=0.011257732, aux_lr=0.0014072166, decay=0.014072166):
@@ -162,6 +174,8 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--init", help="a weight folder to start from (new optimizers, step 0)")
     ap.add_argument("--character", help="train and validate on this character's sides only (e.g. YOSHI)")
+    ap.add_argument("--copy", help="imitate these bots' replays instead: BOT:CODE[:SINCE[:UNTIL]],...")
+    ap.add_argument("--name-from", type=int, help="with --copy: the new codes start as this code of --init")
     ap.add_argument("--boost", type=int, default=1, help="times a game won by a Master or pro is used per pass")
     ap.add_argument("--compile", action="store_true", help="torch.compile the policy for training steps")
     ap.add_argument("--guard", type=float, default=1.08, help="validation loss over the best that triggers a rollback")
@@ -186,6 +200,8 @@ def main():
         from safetensors.torch import load_file
 
         model.load_state_dict(load_file(Path(a.init) / "model.safetensors"))
+        if a.copy and a.name_from is not None:
+            start_names(model, {c for *_, c in data.slp.games(a.copy)}, a.name_from)
     opts = optimizers(model)
     peaks = [o.param_groups[0]["lr"] * a.scale for o in opts]
     policy = torch.compile(model.policy) if a.compile else None
@@ -201,7 +217,7 @@ def main():
     else:
         (run / "run.json").write_text(json.dumps(dict(kind="own-bc", args=vars(a), base=BASE, steps=steps,
                                                       params=sum(p.numel() for p in model.parameters())), indent=1))
-    held = data.held_out(a.val_sixth, character)
+    held = data.held_copies(a.copy) if a.copy else data.held_out(a.val_sixth, character)
     probe = data.at_delay(held, slice(0, 64), delays, delays[0])
     print(f"{steps} steps of {per_step} frames; validation {len(held['labels'])} windows at {len(delays)} delays",
           flush=True)
@@ -227,7 +243,7 @@ def main():
         write(dict(state, guard=dict(guard)), run / "last.pt")
 
     batches = iter(data.loader("train", delays, a.micro, a.workers, seed=a.seed + step, character=character,
-                               boost=a.boost))
+                               boost=a.boost, copy=a.copy))
     while step < steps:
         warm = min(1.0, (step + 1) / max(1, a.warmup * steps))
         mult = guard["scale"] * warm * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / steps)))
