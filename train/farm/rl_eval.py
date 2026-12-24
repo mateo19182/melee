@@ -2,7 +2,7 @@
 
     cd train && PYTHONPATH=. ../vendor/Faynt-Tournament/.venv/bin/python -m farm.rl_eval RUN [--games 48] [--once]
 
-Each checkpoint (and the starting policy, as step 0) plays --games games, as Yoshi, against each opponent, over the
+Each checkpoint (and the starting policy, as step 0) plays --games games, as the run's character, against each opponent, over the
 six stages and both ports, at the run's final delay (--delay overrides; with delay it reads its own last pad unless
 the run used --no-own). Results go to data/train/runs/RUN/evals.jsonl, which the web Training page charts.
 """
@@ -52,7 +52,7 @@ def main():
             continue
         step, path, opponent = work[0]
         t0 = time.monotonic()
-        me = Player.parse(f"faynt:{path}{options}/YOSHI")
+        me = Player.parse(f"faynt:{path}{options}/{args.get('character', 'YOSHI')}")
         rows, _, _ = play(me, Player.parse(opponent), a.games, lanes=a.games, seed=10_000, quiet=True)
         line = dict(step=step, opponent=opponent, delay=delay, games=len(rows), wins=sum(r["score"] for r in rows),
                     margin=sum(r["stocks_a"] - r["stocks_b"] for r in rows) / len(rows), time=time.time(),
