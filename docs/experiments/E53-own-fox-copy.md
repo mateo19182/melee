@@ -2,11 +2,11 @@
 id: E53
 title: Copies of ligma fox and nescio-fox1 from their public replays
 date: 2026-12-24
-status: running
-result:
-verdict:
+status: done
+result: copies win 7 (ligma fox) and 1 (nescio-fox1) of 96 against E51 step 800; Yoshi's down smash still hits 75% and 66% of the time
+verdict: too weak to practise against, and a longer run overfits; dropped for a Fox trained by RL against our Yoshi (E52)
 runs: own-fox-copy, own-fox-copy2
-prs: 177
+prs: 177, 178
 follows: E51, E52
 ---
 
@@ -41,4 +41,8 @@ Held-out loss before training: 0.970 for `ligma fox`, 0.938 for `nescio-fox1`.
 
 Both start closer to our Yoshi than any Fox at 2 frames in E52. The copy of `nescio-fox1` shields more, but far from what the real one gets out of it. A longer run at a higher rate follows: `own-fox-copy2`, `--scale 0.3 --frames 2.4e8`.
 
+**Second run:** stopped at step 800 of 3,662. It was overfitting: training loss 0.364, held-out loss 0.475, above the first run's 0.458.
+
 ## Verdict
+
+**Copies are dropped** (Mateo's call, 12-24). They take on some of the style but little of the strength, and there is not enough data to push them further, above all for `nescio-fox1`. The opponent for Yoshi will be our own Fox, trained by RL to beat it ([E52](E52-own-fox-exploiter.md)).
