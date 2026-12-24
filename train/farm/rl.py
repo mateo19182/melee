@@ -1,12 +1,13 @@
-"""Yoshi RL in the simulator farm, after Faynt's Arena stage (Faynt paper, section 4.4 and appendix E.6).
+"""RL in the simulator farm, after Faynt's Arena stage (Faynt paper, section 4.4 and appendix E.6).
 
     cd train && MELEE_WEB_DATA=~/projects/ai/melee-llm/data PYTHONPATH=. \\
         ../vendor/Faynt-Tournament/.venv/bin/python -m farm.rl RUN [--init 10M-Arena] [--pool ...] [--steps N]
 
-The learner plays Yoshi in every lane, starting from Faynt 10M Arena, which is also the reference policy of the KL
-leash. Lanes are split over a pool (`--pool NAME:LANES,...`): `self` lanes are Yoshi dittos with the learner on both
-sides; any other name is a farm player (`phillip:MODEL/CHARACTER`, `faynt:VARIANT/CHARACTER`) on the other port,
-with its options if any (`faynt:own-rl-0-s1900,name=35,items=4,own=1/YOSHI:8`: one of our own checkpoints).
+The learner plays one character (--character, Yoshi by default) in every lane, starting from Faynt 10M Arena, which
+is also the reference policy of the KL leash. Lanes are split over a pool (`--pool NAME:LANES,...`): `self` lanes are
+dittos with the learner on both sides; any other name is a farm player (`phillip:MODEL/CHARACTER`,
+`faynt:VARIANT/CHARACTER`) on the other port, with its options if any
+(`faynt:own-rl-0-s1900,name=35,items=4,own=1/YOSHI:8`: one of our own checkpoints).
 Each RL step plays --frames frames in every lane, then updates the value network once per 128-frame rollout and the
 policy with two PPO epochs. Settings default to the paper's 10M "leash" run (Table 2).
 
@@ -372,6 +373,7 @@ def main():
     ap.add_argument("--init", default="10M-Arena", help="starting policy (released variant or checkpoint directory)")
     ap.add_argument("--ref", default="10M-Arena", help="reference policy for the KL leash")
     ap.add_argument("--pool", default=POOL)
+    ap.add_argument("--character", default="YOSHI", help="the learner's character")
     ap.add_argument("--frames", type=int, default=2048, help="frames per lane per RL step (a multiple of 128)")
     ap.add_argument("--steps", type=int, default=1000)
     ap.add_argument("--lr", type=float, default=1e-4)
@@ -441,7 +443,7 @@ def main():
     pool = parse_pool(a.pool)
     lanes = sum(n for _, n in pool)
     group = [g for g, (_, n) in enumerate(pool) for _ in range(n)]
-    opp_char = [name.partition("/")[2] or "YOSHI" if name != "self" else "YOSHI" for name, _ in pool]
+    opp_char = [a.character if name == "self" else name.partition("/")[2] or "YOSHI" for name, _ in pool]
     names = [name.split("/")[0].split(":")[-1].split(",")[0] if name != "self" else "self" for name, _ in pool]
     # a model in the pool with several characters gets one log entry per character
     names = [n if names.count(n) == 1 else f"{n}-{c.lower()}" for n, c in zip(names, opp_char)]
@@ -495,7 +497,7 @@ def main():
     rng = np.random.default_rng(a.seed + it)
 
     def configure(lane):
-        chars = ["YOSHI", opp_char[group[lane]]]
+        chars = [a.character, opp_char[group[lane]]]
         if me_port[lane] == 2:
             chars.reverse()
         stage = melee.Stage[stage_of(game_no[lane] + int(rng.integers(6)) * 2, STAGES)]
@@ -522,10 +524,10 @@ def main():
     pubs = {}
     for g, (name, _) in enumerate(pool):
         for lane in [x for x in range(lanes) if group[x] == g][:a.publish]:
-            ag = {me_port[lane]: agent(f"learner step {it}", "YOSHI"),
+            ag = {me_port[lane]: agent(f"learner step {it}", a.character),
                   3 - me_port[lane]: agent("learner" if name == "self" else names[g], opp_char[g])}
             pubs[lane] = MatchPublisher(ag, stage[lane], "sim", 10**6, 60000 + lane, None,
-                                        meta=dict(source="training", label=f"RL {a.run}: Yoshi vs {names[g]}"))
+                                        meta=dict(source="training", label=f"RL {a.run}: {a.character.title()} vs {names[g]}"))
     pub_game = collections.Counter()
     record, last_arm = {}, 0.0  # lane -> (name, encoder, chunks)
 
@@ -639,7 +641,7 @@ def main():
                         if cand:
                             x = cand[0]
                             enc = Encoder(stage[x], [1, 2])
-                            nm = f"step{it:05d}-yoshi-vs-{names[g]}"
+                            nm = f"step{it:05d}-{a.character.lower()}-vs-{names[g]}"
                             record[x] = (nm, enc, [enc.frame(env.current_frame[x], None)])
             collect_s = time.monotonic() - t0
             t1 = time.monotonic()
