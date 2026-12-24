@@ -1,7 +1,7 @@
 """Many games at once in the simulator between learned bots: Faynt, Phillip and HAL, each batched over its seats.
 
     cd train && PYTHONPATH=. ../vendor/Faynt-Tournament/.venv/bin/python -m farm.run A B --games 64 \\
-        [--lanes 64] [--workers 1] [--out DIR] [--no-ucf] [--check] [--stages BATTLEFIELD,...]
+        [--lanes 64] [--workers 1] [--out DIR [--slp]] [--no-ucf] [--check] [--stages BATTLEFIELD,...]
 
 A player is `KIND:ARG[,option=value...]/CHARACTER` (default Yoshi):
 - `faynt:10M-Arena[,temperature=T][,delay=N][,ahead=N]` (farm.faynt, in this process, on the GPU)
@@ -14,7 +14,8 @@ cardinals, as in some older Slippi games; the simulator's other UCF fixes are al
 bot reads on Dolphin (farm.common). With `ahead=N` a Faynt player has N frames of input delay and reads the game N
 frames ahead instead of now: a second simulator batch copies each lane, lands the player's N pending pads and holds
 the opponent's last input (E50). It prints how often that guess of the future was right. --check also rebuilds every frame from Slippi events, as the live bots see
-Dolphin, and reports any seat-frame where a model would have read something else.
+Dolphin, and reports any seat-frame where a model would have read something else. --slp saves every game in --out as a
+replay.
 """
 import argparse
 import collections
@@ -76,7 +77,7 @@ def brain(kind, spec, seats, seed, check, graph):
 
 
 def play(a, b, games, lanes=64, out=None, seed=0, ucf=True, check=False, first=0, quiet=False, graph=True,
-         stages=STAGES):
+         stages=STAGES, slp=False):
     """Play `games` games of a against b. Returns the result rows (a's score is 1 for a win, 0.5 for a draw) and, with
     check, each brain's input comparison. Games are numbered from `first` (a game's number picks its stage and seed),
     so workers can split a run. Stages cycle over `stages`."""
@@ -109,7 +110,8 @@ def play(a, b, games, lanes=64, out=None, seed=0, ucf=True, check=False, first=0
     slot = np.array([(p if ahead_of(a) else 3 - p) - 1 for p in a_port])  # the looking player's input slot
     pending = np.zeros((lanes, max(N, 1)), dtype=env.raw_action_view.dtype["players"].base)  # oldest first
     guesses, right, guessed = collections.deque(), 0, 0
-    encode = check or any(br.from_events for _, br in brains)
+    encode = slp or check or any(br.from_events for _, br in brains)
+    record = [[] for _ in range(lanes)]  # with slp: each lane's events so far
 
     def configure(lane):
         chars = (a.character, b.character) if a_port[lane] == 1 else (b.character, a.character)
@@ -144,6 +146,9 @@ def play(a, b, games, lanes=64, out=None, seed=0, ucf=True, check=False, first=0
             if encode:
                 events = {int(lane): encoders[lane].frame(obs[lane], inputs[lane] if has_input[lane] else None)
                           for lane in np.flatnonzero(active)}
+                if slp:
+                    for lane, e in events.items():
+                        record[lane].append(e)
             frame = Frame(obs, inputs, has_input, fresh, active, events)
             if N:
                 live = np.flatnonzero(active)
@@ -207,6 +212,11 @@ def play(a, b, games, lanes=64, out=None, seed=0, ucf=True, check=False, first=0
                 if out:
                     with open(Path(out) / "results.jsonl", "a") as f:
                         f.write(json.dumps(row) + "\n")
+                if slp:
+                    from meleebot.rl.replays import write_slp
+                    record[lane] += [encoders[lane].frame(obs[lane], inputs[lane]), encoders[lane].game_end()]
+                    write_slp(Path(out) / f"game{game[lane]:04d}.slp", b"".join(record[lane]), int(obs[lane]["frame_id"]))
+                    record[lane] = []
                 quiet or print(f"{a.name} vs {b.name} on {row['stage']}: {row['score']} ({stocks[0]}-{stocks[1]} "
                                f"stocks, {row['frames']} frames)", flush=True)
                 if next_game < first + games:
@@ -264,21 +274,21 @@ def _worker(job):
     import torch
 
     torch.set_num_threads(1)
-    *args, graph, stages = job
-    return play(*args, quiet=True, graph=graph, stages=stages)
+    *args, graph, stages, slp = job
+    return play(*args, quiet=True, graph=graph, stages=stages, slp=slp)
 
 
 def play_parallel(a, b, games, lanes=64, out=None, seed=0, ucf=True, check=False, workers=1, graph=True,
-                  stages=STAGES):
+                  stages=STAGES, slp=False):
     """`play` split over worker processes, each with its own simulator batch and models."""
     import multiprocessing
     from concurrent.futures import ProcessPoolExecutor
 
     if workers <= 1:
-        return play(a, b, games, lanes, out, seed, ucf, check, graph=graph, stages=stages)
+        return play(a, b, games, lanes, out, seed, ucf, check, graph=graph, stages=stages, slp=slp)
     share = [games // workers + (i < games % workers) for i in range(workers)]
     firsts = np.cumsum([0, *share[:-1]])
-    jobs = [(a, b, n, min(lanes, n), out, seed, ucf, check, int(f), graph, stages) for n, f in zip(share, firsts) if n]
+    jobs = [(a, b, n, min(lanes, n), out, seed, ucf, check, int(f), graph, stages, slp) for n, f in zip(share, firsts) if n]
     started, results, frames, reports = time.monotonic(), [], 0, []
     with ProcessPoolExecutor(len(jobs), mp_context=multiprocessing.get_context("spawn")) as ex:
         for r, f, rep in ex.map(_worker, jobs):
@@ -309,6 +319,7 @@ def main():
     ap.add_argument("--games", type=int, default=64)
     ap.add_argument("--lanes", type=int, default=64)
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--slp", action="store_true", help="with --out: save every game as a replay")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--no-ucf", dest="ucf", action="store_false", help="without UCF's 1.0 cardinals")
     ap.add_argument("--check", action="store_true", help="compare every seat's inputs with the live bot's")
@@ -316,8 +327,10 @@ def main():
     ap.add_argument("--no-graph", action="store_true", help="step Faynt eagerly instead of replaying a CUDA graph")
     ap.add_argument("--stages", default=",".join(STAGES), help="comma-separated; games cycle over them")
     args = ap.parse_args()
+    if args.slp and not args.out:
+        ap.error("--slp needs --out")
     play_parallel(Player.parse(args.a), Player.parse(args.b), args.games, args.lanes, args.out, args.seed, args.ucf,
-                  args.check, args.workers, not args.no_graph, args.stages.split(","))
+                  args.check, args.workers, not args.no_graph, args.stages.split(","), args.slp)
 
 
 if __name__ == "__main__":

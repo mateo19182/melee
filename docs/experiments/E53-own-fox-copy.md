@@ -5,8 +5,8 @@ date: 2026-12-24
 status: running
 result:
 verdict:
-runs: own-fox-copy
-prs:
+runs: own-fox-copy, own-fox-copy2
+prs: 177
 follows: E51, E52
 ---
 
@@ -29,5 +29,16 @@ Held-out loss before training: 0.970 for `ligma fox`, 0.938 for `nescio-fox1`.
 - 96 farm games of each copy against E51 step 800 at 2 frames: wins and margin (Faynt's Arena Fox at 2 frames: 0 of 48, -3.02), and how much of Yoshi's down smash hits or starts on a shield. Live: 80% and 7% against `ligma fox`, 24% and 45% against `nescio-fox1`.
 
 ## Result
+
+**First run (12-24, 25 minutes):** held-out loss fell at every check, from 0.527 at step 100 to 0.458 at step 900, still falling. `train/own/eval-copy.sh`, step 900 as each bot, 96 farm games against E51 step 800, both at 2 frames; `own.smash` for the down smash, with the live games to compare:
+
+| | Wins | Margin | Down smash hits | Started on a shield |
+|---|---|---|---|---|
+| Copy of `ligma fox` | 7 | -2.00 | 75% | 16% |
+| Copy of `nescio-fox1` | 1 | -2.17 | 66% | 31% |
+| Live `ligma fox` | 16 of 70 | | 80% | 7% |
+| Live `nescio-fox1` | 4 of 4 | | 25% | 45% |
+
+Both start closer to our Yoshi than any Fox at 2 frames in E52. The copy of `nescio-fox1` shields more, but far from what the real one gets out of it. A longer run at a higher rate follows: `own-fox-copy2`, `--scale 0.3 --frames 2.4e8`.
 
 ## Verdict
