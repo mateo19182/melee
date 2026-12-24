@@ -219,10 +219,12 @@ class Buffers:
 # ---------------------------------------------------------------- update
 
 class Learner:
-    def __init__(self, model, ref, value, args):
+    def __init__(self, model, ref, value, args, opponent):
+        """`opponent`: each seat's pool group, for a value network that is told it."""
         import torch
 
         self.torch, self.model, self.ref, self.value, self.a = torch, model, ref, value, args
+        self.opponent = torch.tensor(opponent).cuda()
         self.opt_pi = torch.optim.Adam(model.parameters(), lr=args.lr)
         self.opt_v = torch.optim.Adam(value.parameters(), lr=args.lr)
         self.gamma = 2 ** (-1 / (60 * args.half_life))
@@ -244,7 +246,8 @@ class Learner:
         a = end - HIST - ROLL
         g = self.game(buf, a, end)
         with self.torch.set_grad_enabled(grad):
-            v = self.value(g, g.p0.controller, self.gpu(buf.reset, a, end), self.gpu(buf.valid, a, end))
+            v = self.value(g, g.p0.controller, self.gpu(buf.reset, a, end), self.gpu(buf.valid, a, end),
+                           self.opponent)
         return v[:, HIST:]
 
     def logits(self, net, buf, snap, r, grad=False, seats=ALL):
@@ -383,6 +386,8 @@ def main():
     ap.add_argument("--lam-rev", type=float, default=0.003, help="KL(ref || pi) weight")
     ap.add_argument("--eps", type=float, default=0.01, help="log-ratio clip")
     ap.add_argument("--half-life", type=float, default=8.0, help="reward half-life in seconds")
+    ap.add_argument("--critic", default="2x128", help="layers x width of the value network (width a multiple of 64)")
+    ap.add_argument("--critic-opponent", action="store_true", help="tell the value network which opponent it faces")
     ap.add_argument("--epochs", type=int, default=2)
     ap.add_argument("--guard", type=float, default=0.005, help="undo a step whose KL(old || new) exceeds this")
     ap.add_argument("--value-warmup", type=int, default=20, help="value-only steps first")
@@ -459,8 +464,9 @@ def main():
 
     model = AutoModel.from_pretrained(weights(a.init), trust_remote_code=True).eval().cuda()
     ref = AutoModel.from_pretrained(weights(a.ref), trust_remote_code=True).eval().cuda().requires_grad_(False)
-    value = L.Value(model).cuda()
-    learner = Learner(model, ref, value, a)
+    layers, width = map(int, a.critic.split("x"))
+    value = L.Value(model, layers, width, len(pool) if a.critic_opponent else 0).cuda()
+    learner = Learner(model, ref, value, a, [group[lane] for lane, _ in seats])
     it, frames_total = 0, 0
     if (run / "last.pt").exists():
         state = torch.load(run / "last.pt", map_location="cuda", weights_only=False)
