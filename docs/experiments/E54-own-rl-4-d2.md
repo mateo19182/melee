@@ -35,10 +35,24 @@ The loss is against returns that lean on each critic's own forecast, so it is a 
 ## Judged by
 
 - `farm.rl_eval` every 50 steps, 48 games at 2 frames against both of E52's Foxes, E51 step 800, Faynt's Arena Fox and Falco, and Phillip's Marth.
-- **Works:** 24 of 48 or more against both Foxes and 30 or more against step 800, with 42 or more against each of the others.
+- **Works:** 24 of 48 or more against both Foxes and 36 or more against step 800 (raised from 30 after step 0 won 31 against itself), with 42 or more against each of the others.
 - **A new Fox trained against the result** (E52's recipe) should need clearly more than 100 steps to beat it. If it does not, the hole only moved.
 - Live, after asking: `nescio-fox1` (0-4 with step 800).
 
 ## Result
+
+**Stopped at step 226 of 800:** both Foxes passed at step 200 and the gain had slowed. `farm.rl_eval`, wins of 48 at 2 frames:
+
+| Step | Fox, 2 frames | Fox, no delay | E51 step 800 | Arena Fox | Arena Falco | Phillip's Marth |
+|---|---|---|---|---|---|---|
+| 0 | 1 (-2.25) | 2 (-2.25) | 31 (+0.35) | 48 (+2.08) | 47 (+2.38) | 48 (+3.38) |
+| 50 | 8 (-1.40) | 4 (-1.92) | 27 (+0.19) | 46 (+2.00) | 46 (+2.56) | 48 (+3.35) |
+| 100 | 37 (+1.08) | 5 (-1.48) | 31 (+0.38) | 46 (+2.10) | 47 (+2.27) | 48 (+3.25) |
+| 150 | 46 (+1.96) | 14 (-0.75) | 33 (+0.54) | 47 (+2.10) | 47 (+2.56) | 48 (+3.25) |
+| 200 | 47 (+2.31) | 28 (+0.31) | 29 (+0.42) | 47 (+2.29) | 45 (+2.35) | 48 (+3.00) |
+
+Step 200 against the 2-frame Fox again, with other seeds: 48 of 48 (+2.40). Yoshi changed how it plays: 2.3 down smashes a minute against that Fox and 9% of its damage, where E51's step 800 used 7.0 and 17%. Against step 800 itself it is not better, 29 of 48.
+
+**Next round, running:** `own-fox-x3`, a new Fox with E52's no-delay recipe but step 200 in the main 40 lanes, to see how long the new Yoshi holds; and `own-falco-x1`, a Falco at 2 frames from [E55](E55-own-characters.md)'s fine-tune, which starts at 0 of 48 (-3.60) against step 200, so its pool includes weaker Yoshis. Dolphin league for step 200 alongside.
 
 ## Verdict
