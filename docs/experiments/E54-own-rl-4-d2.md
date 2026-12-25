@@ -2,11 +2,11 @@
 id: E54
 title: Yoshi learns the matchup against our own Fox
 date: 2026-12-24
-status: running
-result:
-verdict:
-runs: own-rl-4-d2
-prs:
+status: done
+result: step 200 wins 47 of 48 against our 2-frame Fox (1 at the start) and 28 against the no-delay one (2), and 58 of 58 in Dolphin; level with E51 step 800 head to head
+verdict: Yoshi learned the Fox matchup and a new Fox takes clearly longer to beat it; live since 12-25
+runs: own-rl-4-d2, own-fox-x3, own-fox-x4
+prs: 180, 183, 184
 follows: E51, E52
 ---
 
@@ -55,6 +55,19 @@ Step 200 against the 2-frame Fox again, with other seeds: 48 of 48 (+2.40). Yosh
 
 **Dolphin league at 2 frames,** step 200, 12-25: 58 of 58 (Phillip's anti-Yoshi Fox 16, his Master Fox 15, HAL's aMSa Yoshi 15, Faynt's Arena Fox 12; six more games could not connect to Dolphin). 1,562 Elo, against 1,621 and 1,534 for E51's steps 350 and 800 in the same fit: a lower bound for all three.
 
-**Next round, running:** `own-fox-x3`, a new Fox with E52's no-delay recipe but step 200 in the main 40 lanes, to see how long the new Yoshi holds. The Falco is [E56](E56-own-falco.md).
+**New Foxes against step 200.** The same recipe as E52's two runs, with step 200 in the main lanes; wins of 48 against the Yoshi each was trained on (E52's Foxes: E51 step 800):
+
+| Fox's step | No delay, E52 | No delay, `own-fox-x3` | 2 frames, E52 | 2 frames, `own-fox-x4` |
+|---|---|---|---|---|
+| 0 | 2 (-2.06) | 0 (-2.31) | 13 (-0.92) | 0 (-2.29) |
+| 50 | 22 (0.00) | 13 (-0.92) | 29 (+0.29) | 7 (-1.33) |
+| 100 | 48 (+2.21) | 32 (+0.65) | 45 (+1.90) | 21 (-0.04) |
+| 150 | | 42 (+1.54) | | |
+
+The 2-frame runs continue from their no-delay Fox (step 100 in E52, step 150 here). `own-fox-x3` also beats E51 step 800, 47 of 48.
+
+**Live on stomped.dev** since 12-25 10:17 UTC, replacing E51 step 800, which had gone 334-28 since 12-23, 0-11 against `nescio-fox1` and 2-6 against `nescio-falco1`.
 
 ## Verdict
+
+**Yoshi learned the matchup, and not just those two Foxes:** a new one needs clearly longer to beat it, above all at equal delay. It is not stronger in general (29 of 48 against step 800). The hole is smaller, not gone, so a second round follows ([E57](E57-own-rl-5-d2.md)).
