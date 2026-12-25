@@ -73,6 +73,7 @@ https://melee.m19182.dev is public and serves `melee_llm/web/` from 127.0.0.1:87
 
 - [docs/architecture.md](docs/architecture.md) maps the repo: how a game runs, which process owns which display and port block, and where results land.
 - [docs/performance.md](docs/performance.md) has the measured costs and what limits throughput.
+- Long runs share this machine with other work, so they start at low CPU priority and only slow down when something else needs the CPU. `scripts/search.sh` and `scripts/fortress.sh` do it; for a run started by hand (`farm.rl`, `farm.rl_eval`), pass `-p CPUWeight=20` to `systemd-run --user`. Don't move them all to `experiments.slice`: its runs share one 20 GB memory cap.
 
 ```sh
 uv sync                 # includes pytest and ruff (dev group)

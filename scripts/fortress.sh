@@ -10,7 +10,7 @@ MEM=12
 [ "${1:-}" = "--" ] && shift
 mkdir -p data/fortress
 systemd-run --user --unit="$NAME" --collect --working-directory="$PWD" \
-  -p MemoryMax="${MEM}G" -p MemorySwapMax=0 -p OOMScoreAdjust=1000 -p Nice=10 \
+  -p MemoryMax="${MEM}G" -p MemorySwapMax=0 -p OOMScoreAdjust=1000 -p Nice=10 -p CPUWeight=20 \
   ${MSL_DATA_DIR:+--setenv=MSL_DATA_DIR="$MSL_DATA_DIR"} \
   -p Restart=on-failure -p RestartSec=60 \
   bash -c ".venv/bin/python -m melee_llm.solver.fortress suite --workers ${WORKERS:-7} --out data/fortress/$NAME.jsonl $* >> data/fortress/$NAME.txt 2>&1"
