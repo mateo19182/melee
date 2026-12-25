@@ -691,9 +691,13 @@ def save(run, it, frames, model, value, learner, init, level=0):
     from .faynt import weights
 
     d = run / "ckpt" / f"step-{it:05d}"
-    model.save_pretrained(d)
+    part = d.with_name(f".{d.name}.part")  # renamed when complete: farm.rl_eval loads whatever step-* it sees
+    model.save_pretrained(part)
     for f in Path(weights(init)).glob("*.py"):
-        shutil.copy2(f, d / f.name)
+        shutil.copy2(f, part / f.name)
+    if d.exists():
+        shutil.rmtree(d)
+    part.rename(d)
     tmp = run / "last.pt.tmp"
     torch.save(dict(model=model.state_dict(), value=value.state_dict(), opt_pi=learner.opt_pi.state_dict(),
                     opt_v=learner.opt_v.state_dict(), it=it, frames=frames, level=level), tmp)
