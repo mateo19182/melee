@@ -39,4 +39,18 @@ follows: E52, E55
 
 ## Result
 
+`own-falco-x2`, wins of 48:
+
+| Step | against `ctl-own-6e5` step 300 | against E54 step 200 |
+|---|---|---|
+| 0 | 1 (-2.50) | 0 (-3.75) |
+| 50 | 1 (-2.08) | 0 (-3.38) |
+| 100 | 11 (-0.90) | 0 (-3.31) |
+| 150 | 19 (-0.48) | 0 (-3.25) |
+| 200 | 27 (+0.29) | 0 (-2.98) |
+
+Past the step 200 check. Practice games over steps 172 to 211: 96% against the imitation Yoshi, 94% and 80% against `ctl-own-6e5` steps 50 and 150, 55% against step 300, 27% against E45, 1 of 118 against E51 and E54.
+
+**New pool from the next checkpoint after step 211:** itself 12, `ctl-own-6e5` steps 150, 300, 450 and 600 on 6, 10, 10 and 10, E45 step 150 on 8, E51 and E54 on 4 each. The critic has one slot per opponent, so steps 450 and 600 take the slots of the imitation Yoshi and step 50.
+
 ## Verdict
