@@ -2,9 +2,9 @@
 id: E55
 title: Specialists for the other characters, the imitation stage
 date: 2026-12-24
-status: running
-result:
-verdict:
+status: done
+result: all three beat the base at their character (Marth 52 of 64, Fox 45, Falco 44), a smaller gain than Yoshi's 56; the Fox still wins 0 of 48 against our Yoshi
+verdict: Good enough to start RL from; imitation alone does not make a sparring partner
 runs: own-falco-ft, own-marth-ft, own-fox-ft
 prs:
 follows: E40, E52
@@ -32,4 +32,19 @@ After this, each goes to RL at 2 frames against our Yoshi and the other speciali
 
 ## Result
 
+Validation loss on the character's held-out games (`own.check`), and 64 farm games against the base playing the same character, at 2 frames:
+
+| | base, 0 / 2 frames | fine-tuned, 0 / 2 frames | against the base | stocks a game |
+|---|---|---|---|---|
+| Falco | 0.844 / 0.844 | 0.813 / 0.813 | 44 of 64 | +0.73 |
+| Marth | 0.762 / 0.762 | 0.732 / 0.732 | 52 of 64 | +1.27 |
+| Fox | 0.830 / 0.829 | 0.802 / 0.801 | 45 of 64 | +0.72 |
+| Yoshi (E40, no delay) | 0.792 | 0.694 | 56 of 64 | |
+
+The loss falls by about 0.03 for each, against 0.10 for Yoshi. Probably because the base has seen far more of these characters than of Yoshi, so there was less left to learn (not tested).
+
+Fox against E51 step 800: 0 of 48 (-3.46 stocks a game), as the base (-3.52).
+
 ## Verdict
+
+The imitation stage works for every character tried, with a smaller gain than for Yoshi. It does not move the matchup against our Yoshi at all: that comes from RL, which starts from these weights (Falco in [E56](E56-own-falco.md)).
