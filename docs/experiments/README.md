@@ -82,4 +82,5 @@ Loss is validation loss, summed over the four controller heads. "vs CPU 9" is wi
 | [E53](E53-own-fox-copy.md) | 12-24 | done | Copies of ligma fox and nescio-fox1 from their public replays | copies win 7 (ligma fox) and 1 (nescio-fox1) of 96 against E51 step 800; Yoshi's down smash still hits 75% and 66% of the time | too weak to practise against, and a longer run overfits; dropped for a Fox trained by RL against our Yoshi (E52) |
 | [E54](E54-own-rl-4-d2.md) | 12-24 | running | Yoshi learns the matchup against our own Fox |  |  |
 | [E55](E55-own-characters.md) | 12-24 | running | Specialists for the other characters, the imitation stage |  |  |
+| [E56](E56-own-falco.md) | 12-25 | running | A Falco to practise against |  |  |
 <!-- index:end -->
