@@ -53,6 +53,8 @@ The loss is against returns that lean on each critic's own forecast, so it is a 
 
 Step 200 against the 2-frame Fox again, with other seeds: 48 of 48 (+2.40). Yoshi changed how it plays: 2.3 down smashes a minute against that Fox and 9% of its damage, where E51's step 800 used 7.0 and 17%. Against step 800 itself it is not better, 29 of 48.
 
-**Next round, running:** `own-fox-x3`, a new Fox with E52's no-delay recipe but step 200 in the main 40 lanes, to see how long the new Yoshi holds; and `own-falco-x1`, a Falco at 2 frames from [E55](E55-own-characters.md)'s fine-tune, which starts at 0 of 48 (-3.60) against step 200, so its pool includes weaker Yoshis. Dolphin league for step 200 alongside.
+**Dolphin league at 2 frames,** step 200, 12-25: 58 of 58 (Phillip's anti-Yoshi Fox 16, his Master Fox 15, HAL's aMSa Yoshi 15, Faynt's Arena Fox 12; six more games could not connect to Dolphin). 1,562 Elo, against 1,621 and 1,534 for E51's steps 350 and 800 in the same fit: a lower bound for all three.
+
+**Next round, running:** `own-fox-x3`, a new Fox with E52's no-delay recipe but step 200 in the main 40 lanes, to see how long the new Yoshi holds. The Falco is [E56](E56-own-falco.md).
 
 ## Verdict
