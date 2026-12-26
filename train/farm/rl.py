@@ -28,6 +28,9 @@ pairs each choice with noise and the policy only grows more random (E49).
 Our own models (train/own) need --name CODE (`python -m own.data 0,12`: 18 at no delay, 19 at 12 frames for a pro
 winner) and --items 4, for the learner and the reference alike.
 
+--balance treats the pool's lanes as a first split: at each checkpoint they are dealt again by recent win rates
+(`balanced`), and training restarts itself from that checkpoint if the split changed enough. Self keeps its lanes.
+
 --check (with a few --steps) only measures: how well the learner reproduces the actor's action probabilities.
 """
 import argparse
@@ -37,6 +40,7 @@ import math
 import os
 import re
 import shutil
+import sys
 import time
 import types
 from pathlib import Path
@@ -100,6 +104,24 @@ def parse_pool(text):
         name, _, lanes = item.rpartition(":")
         out.append((name, int(lanes)))
     return out
+
+
+def balanced(pool, names, rows, window=50):
+    """The pool with its lanes dealt again: self keeps its own, every opponent gets one, and the rest go by p(1 - p),
+    p the win rate over the last `window` log rows. An opponent without games counts as even."""
+    won, played = collections.Counter(), collections.Counter()
+    for r in rows[-window:]:
+        won.update(r["won"])
+        played.update(r["played"])
+    rivals = [g for g, (name, _) in enumerate(pool) if name != "self"]
+    p = {g: (won[names[g]] + 1) / (played[names[g]] + 2) for g in rivals}
+    spare = sum(pool[g][1] for g in rivals) - len(rivals)
+    total = sum(x * (1 - x) for x in p.values())
+    share = {g: spare * p[g] * (1 - p[g]) / total for g in rivals}
+    lanes = {g: 1 + int(share[g]) for g in rivals}
+    for g in sorted(rivals, key=lambda g: int(share[g]) - share[g])[:spare + len(rivals) - sum(lanes.values())]:
+        lanes[g] += 1
+    return [(name, lanes.get(g, n)) for g, (name, n) in enumerate(pool)]
 
 
 # ---------------------------------------------------------------- reward (Faynt eq. 6, slippi-ai's zero-sum reward)
@@ -377,6 +399,8 @@ def main():
     ap.add_argument("--ref", default="10M-Arena", help="reference policy for the KL leash")
     ap.add_argument("--pool", default=POOL)
     ap.add_argument("--character", default="YOSHI", help="the learner's character")
+    ap.add_argument("--balance", action="store_true", help="at each checkpoint, deal the pool's lanes again towards the "
+                    "opponents the learner beats about half the time (and restart from it)")
     ap.add_argument("--frames", type=int, default=2048, help="frames per lane per RL step (a multiple of 128)")
     ap.add_argument("--steps", type=int, default=1000)
     ap.add_argument("--lr", type=float, default=1e-4)
@@ -452,6 +476,9 @@ def main():
     names = [name.split("/")[0].split(":")[-1].split(",")[0] if name != "self" else "self" for name, _ in pool]
     # a model in the pool with several characters gets one log entry per character
     names = [n if names.count(n) == 1 else f"{n}-{c.lower()}" for n, c in zip(names, opp_char)]
+    if a.balance and (run / "rl.jsonl").exists():
+        pool = balanced(pool, names, [json.loads(x) for x in (run / "rl.jsonl").read_text().splitlines()])
+        group = [g for g, (_, n) in enumerate(pool) for _ in range(n)]
     me_port = [1 + lane % 2 for lane in range(lanes)]
     seats, opp = [], collections.defaultdict(list)
     for lane in range(lanes):
@@ -550,7 +577,7 @@ def main():
     stats = collections.defaultdict(lambda: collections.defaultdict(float))
     log = open(run / "rl.jsonl", "a")
     pending = None  # (columns, reset, states) of the bootstrap frame, the next step's first frame
-    first = True
+    first, again = True, False
     try:
         while it < a.steps:
             t0 = time.monotonic()
@@ -664,6 +691,8 @@ def main():
                         won={names[g]: float(s["won"]) for g, s in stats.items()},
                         margin={names[g]: float(s["margin"]) for g, s in stats.items()},
                         **{k: (round(v, 6) if isinstance(v, float) else v) for k, v in m.items()})
+            if a.balance:
+                line["lanes"] = {n: k for n, (_, k) in zip(names, pool)}
             judged = [g for g in stats if judges(pool[g][0])]
             if ladder and ladder.record(sum(stats[g]["won"] for g in judged), sum(stats[g]["played"] for g in judged)):
                 line["advance"] = ladder.delay
@@ -676,6 +705,12 @@ def main():
                 continue
             if it % a.save_every == 0 or it == a.steps:
                 save(run, it, frames_total, model, value, learner, a.init, level=ladder.level if ladder else 0)
+                if a.balance and it < a.steps:
+                    log.flush()
+                    now = balanced(pool, names, [json.loads(x) for x in (run / "rl.jsonl").read_text().splitlines()])
+                    if sum(abs(x - y) for (_, x), (_, y) in zip(now, pool)) >= 8:  # four lanes change opponent
+                        again = True
+                        break
     finally:
         for br in others.values():
             br.close()
@@ -683,6 +718,8 @@ def main():
             p.close()
         env.close()
         log.close()
+    if again:  # each opponent model is built for its lanes, so start over from the checkpoint
+        os.execv(sys.executable, [sys.executable, "-m", "farm.rl", *sys.argv[1:]])
 
 
 def save(run, it, frames, model, value, learner, init, level=0):
