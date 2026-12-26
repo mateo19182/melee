@@ -69,4 +69,8 @@ Stalled against E54 step 200 from step 300 to 500; step 550, still on the second
 
 **Third pool, from step 550:** itself 8, `ctl-own-6e5` steps 1,000 and 1,500 and E47's step 400 (no-delay models asked to play at 2 frames) on 10 each, E51 step 350 on 8, E45, E51 step 800 and E54 on 6 each.
 
+Step 600 won 17 (-0.44) and step 650 won 25 (+0.02) against E54 step 200: the goal. From step 625 `--balance` deals the lanes by recent win rate (#191).
+
+**Live** (`m19182-falco`, step 600, and `m19182-fox`, `own-fox-x4` step 100, from 12-26 14:08): 3-6 and 5-6 in their first games, losing to everyone above the weakest bots. They have practised against Yoshi and little else.
+
 ## Verdict
