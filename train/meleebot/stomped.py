@@ -28,7 +28,6 @@ from .model import check_rank, default_rank, load
 from .play import RawFrames
 from .schema import BUTTONS, CHARACTERS, FRAME, RANKS
 
-YOSHI = CHARACTERS.index("YOSHI")
 STAGE_OF = {i: s for s, i in fe.STAGE_INDEX.items()}
 EVENT_PAYLOADS, GAME_START, PRE_FRAME, POST_FRAME, GAME_END, FRAME_BOOKEND = 0x35, 0x36, 0x37, 0x38, 0x39, 0x3C
 FRAME_MS, BUDGET_MS = 1000 / 60, 11.0
@@ -183,7 +182,7 @@ class ServerBrain:
       4 frames of delay on).
     """
 
-    def __init__(self, spec, lead):
+    def __init__(self, spec, lead, character="YOSHI"):
         import subprocess, sys
         from pathlib import Path
         repo = Path(__file__).resolve().parents[2]
@@ -214,7 +213,7 @@ class ServerBrain:
         for port in (0, 1):  # both load at once
             proc = subprocess.Popen([str(venv / ".venv/bin/python"), str(repo / "melee_llm/bots/server.py"), kind],
                                     cwd=venv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0)
-            protocol.send(proc.stdin, {"op": "init", "port": port + 1, "opponent_port": 2 - port, "character": "YOSHI",
+            protocol.send(proc.stdin, {"op": "init", "port": port + 1, "opponent_port": 2 - port, "character": character,
                                        "config": config, "steer": steer})
             self.procs[port] = proc
         for port, proc in self.procs.items():
@@ -293,7 +292,7 @@ class Match:
         self.step = step
         s = step["step"]
         if s == "character":
-            await self.ws.send(json.dumps({"step": "character", "character": YOSHI, "costume": self.bot.costume}))
+            await self.ws.send(json.dumps({"step": "character", "character": self.bot.character, "costume": self.bot.costume}))
             self.rtt_ms = await self.rtt()
         elif s == "ready":
             self.start(step)  # warms the model up first: the game may start right after this reply
@@ -368,11 +367,12 @@ class Match:
 
 class Bot:
     def __init__(self, a):
+        self.character = CHARACTERS.index(a.character)
         if a.checkpoint.startswith(("hal:", "faynt:")):
-            self.brain = ServerBrain(a.checkpoint, a.lead)
+            self.brain = ServerBrain(a.checkpoint, a.lead, a.character)
         else:
             self.brain = Brain(a.checkpoint, a.device, a.rank, temperature=a.temperature, threads=a.threads)
-            self.brain.new_match(0, YOSHI, CHARACTERS.index("FOX"), 31, 2)
+            self.brain.new_match(0, self.character, CHARACTERS.index("FOX"), 31, 2)
             self.brain.warmup()
         self.url, self.verify, self.costume, self.lead = a.url, not a.no_verify, a.costume, a.lead
         self.path = urlsplit(a.url).path.rstrip("/") or "/"
@@ -452,7 +452,7 @@ def main():
     ap.add_argument("--lead", type=int, help="frames to aim ahead, fixed; default: from the measured round trip, raised when pads land late")
     ap.add_argument("--compute-ms", type=float, default=5.0, help="expected decision time, for the lead")
     ap.add_argument("--rank", default=None, choices=RANKS, help="default: the model's most-trained rank"); ap.add_argument("--temperature", type=float, default=1.0)
-    ap.add_argument("--costume", type=int, default=0)
+    ap.add_argument("--character", default="YOSHI", choices=CHARACTERS); ap.add_argument("--costume", type=int, default=0)
     ap.add_argument("--log", default=os.path.expanduser("~/projects/ai/melee-llm/data/stomped/matches.jsonl"))
     ap.add_argument("--no-verify", action="store_true", help="accept unsigned upgrades (local tests only)")
     a = ap.parse_args()
