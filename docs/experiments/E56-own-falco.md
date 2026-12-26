@@ -53,4 +53,20 @@ Past the step 200 check. Practice games over steps 172 to 211: 96% against the i
 
 **New pool from the next checkpoint after step 211:** itself 12, `ctl-own-6e5` steps 150, 300, 450 and 600 on 6, 10, 10 and 10, E45 step 150 on 8, E51 and E54 on 4 each. The critic has one slot per opponent, so steps 450 and 600 take the slots of the imitation Yoshi and step 50.
 
+After the change, wins of 48:
+
+| Step | against `ctl-own-6e5` step 300 | against E54 step 200 |
+|---|---|---|
+| 250 | 30 (+0.50) | 1 (-2.73) |
+| 300 | 38 (+1.04) | 2 (-2.31) |
+| 350 | 44 (+1.83) | 2 (-2.23) |
+| 400 | 48 (+2.10) | 5 (-1.83) |
+| 450 | 45 (+2.06) | 2 (-1.96) |
+| 500 | 46 (+2.12) | 2 (-1.81) |
+| 550 | 48 (+2.42) | 10 (-1.10) |
+
+Stalled against E54 step 200 from step 300 to 500; step 550, still on the second pool, won 10. In practice (steps 488 to 547) it won 81% or more against E45 and below, and 11% and 9% against E51 and E54, with nothing in between.
+
+**Third pool, from step 550:** itself 8, `ctl-own-6e5` steps 1,000 and 1,500 and E47's step 400 (no-delay models asked to play at 2 frames) on 10 each, E51 step 350 on 8, E45, E51 step 800 and E54 on 6 each.
+
 ## Verdict
