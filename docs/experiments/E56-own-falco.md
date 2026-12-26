@@ -2,9 +2,9 @@
 id: E56
 title: A Falco to practise against
 date: 2026-12-25
-status: running
-result:
-verdict:
+status: done
+result: step 700 wins 29 of 48 against E54 step 200 and 24 against the live Yoshi (E57 step 400); on stomped.dev step 600 went 10-16
+verdict: Works as a sparring partner; in Yoshi's pool from E58
 runs: own-falco-x1, own-falco-x2
 prs:
 follows: E52, E55
@@ -73,4 +73,8 @@ Step 600 won 17 (-0.44) and step 650 won 25 (+0.02) against E54 step 200: the go
 
 **Live** (`m19182-falco`, step 600, and `m19182-fox`, `own-fox-x4` step 100, from 12-26 14:08): 3-6 and 5-6 in their first games, losing to everyone above the weakest bots. They have practised against Yoshi and little else.
 
+Step 700 won 29 (+0.27) and step 750 won 27 (+0.15) against E54 step 200, and step 700 won 24 of 48 against E57 step 400, the live Yoshi. Stopped at step 754: level since step 650 or so.
+
 ## Verdict
+
+Works: imitation, then RL at 2 frames against a ladder of Yoshis, makes a Falco as good as our live Yoshi in their matchup in about 700 steps. About 250 of them were lost to a pool with nothing between too easy and too hard, which `--balance` now avoids. It does not make a Falco that beats other characters.
