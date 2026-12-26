@@ -27,4 +27,26 @@ E54's step 200 resists a new Fox better than E51's step 800 did, but the Fox sti
 
 ## Result
 
+Wins of 48 in the farm (stocks a game):
+
+| Step | `own-fox-x4` | `own-fox-x3`, no delay | `own-fox-x2` | E54 step 200 | Faynt's Falco | Phillip's Marth |
+|---|---|---|---|---|---|---|
+| 0 | 23 (-0.17) | 4 (-1.73) | 47 (+2.31) | 24 (-0.04) | 45 (+2.35) | 48 (+3.00) |
+| 50 | 22 (-0.04) | 5 (-1.56) | 45 (+2.08) | 22 (-0.12) | 47 (+2.56) | 47 (+2.83) |
+| 100 | 30 (+0.50) | 16 (-0.71) | 48 (+2.42) | 29 (+0.33) | 48 (+2.69) | 48 (+3.08) |
+| 150 | 38 (+1.12) | 17 (-0.60) | 48 (+2.48) | 27 (+0.23) | 47 (+2.40) | 48 (+3.17) |
+| 200 | 43 (+1.54) | 19 (-0.38) | 48 (+2.69) | 27 (+0.19) | 48 (+2.50) | 48 (+3.10) |
+| 250 | 43 (+1.60) | 30 (+0.33) | 48 (+2.62) | 35 (+0.67) | 46 (+2.67) | 48 (+2.96) |
+| 300 | 48 (+2.27) | 26 (+0.15) | 48 (+2.96) | 22 (+0.02) | 48 (+2.79) | 48 (+3.50) |
+| 350 | 46 (+2.19) | 31 (+0.77) | 48 (+3.06) | 37 (+0.73) | 46 (+2.48) | 48 (+3.19) |
+| 400 | 44 (+2.06) | 32 (+0.96) | 48 (+2.94) | 35 (+0.81) | 48 (+2.65) | 48 (+3.10) |
+
+Steps 350 and 400 meet every goal, both in a row against E54 step 200. Unlike E54's round, this one is also better head to head. Step 100 was tested late: `farm.rl_eval` crashed on a half-written checkpoint (fixed in #188).
+
+**Dolphin league at 2 frames,** step 400, 12-26: 57 of 57 (Faynt's Arena Fox 16, Phillip's anti-Yoshi Fox 15, his Master Fox 15, HAL's aMSa Yoshi 11; seven more games could not connect to Dolphin). 1,556 Elo, a lower bound as for E54's (1,545 in the same fit).
+
+**Live, E54 step 200** (12-25 to 12-26 11:00): 186-26. nescio-fox1 0-1, nescio-falco1 0-2, nescio-peach1 2-7, nescio-marth1 9-5, ligma fox 20-8 (E51 step 800: 55-11 since 12-22). Against ligma fox it uses 2.5 down smashes a minute (7 games), where E51 step 800 used 6.6.
+
+A third new Fox, `own-fox-x5` (no delay, from Faynt's Arena as `own-fox-x3`), is training against step 400.
+
 ## Verdict
