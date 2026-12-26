@@ -2,9 +2,9 @@
 id: E57
 title: Yoshi's second round against our Foxes
 date: 2026-12-25
-status: running
-result:
-verdict:
+status: done
+result: step 400 wins 44 and 32 of 48 against the two new Foxes (23 and 4 at the start), 35 against E54 step 200 and 57 of 57 in Dolphin; a third new Fox reaches 36 of 48 against it in 150 steps
+verdict: Works, live since 12-26; still exploitable, a little more slowly
 runs: own-rl-5-d2
 prs:
 follows: E54
@@ -47,6 +47,19 @@ Steps 350 and 400 meet every goal, both in a row against E54 step 200. Unlike E5
 
 **Live, E54 step 200** (12-25 to 12-26 11:00): 186-26. nescio-fox1 0-1, nescio-falco1 0-2, nescio-peach1 2-7, nescio-marth1 9-5, ligma fox 20-8 (E51 step 800: 55-11 since 12-22). Against ligma fox it uses 2.5 down smashes a minute (7 games), where E51 step 800 used 6.6.
 
-A third new Fox, `own-fox-x5` (no delay, from Faynt's Arena as `own-fox-x3`), is training against step 400.
+**A third new Fox,** `own-fox-x5`: no delay, from Faynt's Arena as `own-fox-x3`, 40 lanes against step 400 and 12 each against E54 and E51. Wins of 48:
+
+| Step | `own-fox-x3` against E54 step 200 | `own-fox-x5` against step 400 | `own-fox-x5` against E54 step 200 |
+|---|---|---|---|
+| 0 | 0 (-2.31) | 1 (-2.42) | 0 (-2.31) |
+| 50 | 13 (-0.92) | 2 (-2.04) | 8 (-1.12) |
+| 100 | 32 (+0.65) | 17 (-0.60) | 31 (+0.46) |
+| 150 | 42 (+1.54) | 36 (+0.90) | 42 (+1.60) |
+
+A new Fox still finds a way through, about 50 steps later than before.
+
+**Live, step 400** (from 12-26 11:20): 33-4 by 15:18, with ligma fox 4-2, nescio-peach1 1-1 and nescio-marth1 0-1; nescio's Fox and Falco were not playing.
 
 ## Verdict
+
+The round works: better against every Fox and head to head, and harder to exploit, but not closed: 150 steps still give a Fox 36 of 48. More rounds, and more characters in them (E58).

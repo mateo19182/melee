@@ -83,5 +83,6 @@ Loss is validation loss, summed over the four controller heads. "vs CPU 9" is wi
 | [E54](E54-own-rl-4-d2.md) | 12-24 | done | Yoshi learns the matchup against our own Fox | step 200 wins 47 of 48 against our 2-frame Fox (1 at the start) and 28 against the no-delay one (2), and 58 of 58 in Dolphin; level with E51 step 800 head to head | Yoshi learned the Fox matchup and a new Fox takes clearly longer to beat it; live since 12-25 |
 | [E55](E55-own-characters.md) | 12-24 | done | Specialists for the other characters, the imitation stage | all three beat the base at their character (Marth 52 of 64, Fox 45, Falco 44), a smaller gain than Yoshi's 56; the Fox still wins 0 of 48 against our Yoshi | Good enough to start RL from; imitation alone does not make a sparring partner |
 | [E56](E56-own-falco.md) | 12-25 | running | A Falco to practise against |  |  |
-| [E57](E57-own-rl-5-d2.md) | 12-25 | running | Yoshi's second round against our Foxes |  |  |
+| [E57](E57-own-rl-5-d2.md) | 12-25 | done | Yoshi's second round against our Foxes | step 400 wins 44 and 32 of 48 against the two new Foxes (23 and 4 at the start), 35 against E54 step 200 and 57 of 57 in Dolphin; a third new Fox reaches 36 of 48 against it in 150 steps | Works, live since 12-26; still exploitable, a little more slowly |
+| [E58](E58-own-rl-6-d2.md) | 12-26 | running | Yoshi's third round, with our Falco and automatic opponents |  |  |
 <!-- index:end -->
