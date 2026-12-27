@@ -31,6 +31,11 @@ winner) and --items 4, for the learner and the reference alike.
 --balance treats the pool's lanes as a first split: at each checkpoint they are dealt again by recent win rates
 (`balanced`), and training restarts itself from that checkpoint if the split changed enough. Self keeps its lanes.
 
+--characters A,B,... trains one model on all of them: every game draws the learner's character and its opponent's.
+--delays 0,1,... deals an input delay to each learner seat, told to it by its name code (--name is the code at no
+delay). A pool player `faynt:@past1,OPTIONS` is one of the run's own earlier checkpoints, drawn again at every save
+(`@past2`: a second one).
+
 --check (with a few --steps) only measures: how well the learner reproduces the actor's action probabilities.
 """
 import argparse
@@ -154,13 +159,22 @@ def shaped(before, after, edge):
     return u
 
 
+def draw_past(run, init, rng):
+    """A random checkpoint of the run, the newest ones likelier; its starting policy before there is any."""
+    steps = sorted((run / "ckpt").glob("step-*"))
+    if not steps:
+        return init
+    return str(steps[int(len(steps) * math.sqrt(rng.random()))])
+
+
 # ---------------------------------------------------------------- the learner's seats
 
 class Seats(Brain):
     """The learning policy on all its seats: one CUDA-graph step a frame, recording what RL needs.
 
     `pads` keeps each seat's last max_delay + 1 chosen pads (newest last); the one pressed is `delay` frames old.
-    With `own`, the model reads the newest as its controller instead of the pad the game applied."""
+    With `own`, the model reads the newest as its controller instead of the pad the game applied. `delay` and `name`
+    are one for all seats or an array of one per seat."""
 
     def __init__(self, model, seats, seed, max_delay=0, own=False, name=None, items=0):
         from .faynt import NEUTRAL, GraphStep
@@ -203,7 +217,7 @@ class Seats(Brain):
         labels, logp = self.step.labels.cpu().numpy(), self.step.logp.cpu().numpy()
         self.pads[reset] = NEUTRAL
         self.pads = np.concatenate([self.pads[:, 1:], actions[:, None]], axis=1)
-        for i, c in enumerate(self.pads[:, -1 - self.delay]):
+        for i, c in enumerate(self.pads[np.arange(len(self.seats)), -1 - np.asarray(self.delay)]):
             press(self.controllers[i], c)
             self.controllers[i].raw_input(self.rows[i])
             self.controllers[i].flush()
@@ -241,12 +255,13 @@ class Buffers:
 # ---------------------------------------------------------------- update
 
 class Learner:
-    def __init__(self, model, ref, value, args, opponent):
-        """`opponent`: each seat's pool group, for a value network that is told it."""
+    def __init__(self, model, ref, value, args, opponent, name=None):
+        """`opponent`: each seat's pool group, for a value network that is told it; `name`: each seat's name code."""
         import torch
 
         self.torch, self.model, self.ref, self.value, self.a = torch, model, ref, value, args
         self.opponent = torch.tensor(opponent).cuda()
+        self.name = None if name is None else torch.as_tensor(name).cuda().expand(len(opponent))
         self.opt_pi = torch.optim.Adam(model.parameters(), lr=args.lr)
         self.opt_v = torch.optim.Adam(value.parameters(), lr=args.lr)
         self.gamma = 2 ** (-1 / (60 * args.half_life))
@@ -282,7 +297,8 @@ class Learner:
         lab = self.gpu(buf.labels, a, b, seats)
         with self.torch.set_grad_enabled(grad):
             out = L.score(net.policy, g, g.p0.controller, ControllerLabels(lab[..., 0], lab[..., 1]),
-                          self.gpu(buf.reset, a, b, seats), snap.pick(seats), name=self.a.name)
+                          self.gpu(buf.reset, a, b, seats), snap.pick(seats),
+                          name=None if self.name is None else self.name[seats])
         return L.log_probs(out), lab
 
     def update(self, buf, snaps, it, delay=0):
@@ -399,6 +415,7 @@ def main():
     ap.add_argument("--ref", default="10M-Arena", help="reference policy for the KL leash")
     ap.add_argument("--pool", default=POOL)
     ap.add_argument("--character", default="YOSHI", help="the learner's character")
+    ap.add_argument("--characters", help="comma-separated: draw both players' characters from these every game")
     ap.add_argument("--balance", action="store_true", help="at each checkpoint, deal the pool's lanes again towards the "
                     "opponents the learner beats about half the time (and restart from it)")
     ap.add_argument("--frames", type=int, default=2048, help="frames per lane per RL step (a multiple of 128)")
@@ -421,6 +438,7 @@ def main():
     ap.add_argument("--publish", type=int, default=1, help="lanes per pool group shown on the All matches page")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--delay", default="0", help="input delay in frames, or a curriculum STEP:N,STEP:N,...")
+    ap.add_argument("--delays", help="comma-separated input delays dealt over the learner's seats")
     ap.add_argument("--advance", type=float, help="win rate that moves a --delay ladder N1,N2,... to its next delay")
     ap.add_argument("--window", type=int, default=20, help="steps at a delay the ladder judges --advance over")
     ap.add_argument("--judge", default="", help="pool kinds whose games the ladder counts (e.g. phillip; default: all "
@@ -441,6 +459,11 @@ def main():
         schedule = [(0, d) for d in ladder.levels]
     else:
         ladder, schedule = None, parse_delay(a.delay)
+    delays = [int(x) for x in a.delays.split(",")] if a.delays else None
+    if delays:
+        assert a.name is not None and not ladder and not a.shift, "--delays needs --name, and one schedule for the run"
+        a.own = True
+    cast = a.characters.split(",") if a.characters else None
     kinds = set(filter(None, a.judge.split(",")))
 
     def judges(name):
@@ -493,7 +516,9 @@ def main():
     ref = AutoModel.from_pretrained(weights(a.ref), trust_remote_code=True).eval().cuda().requires_grad_(False)
     layers, width = map(int, a.critic.split("x"))
     value = L.Value(model, layers, width, len(pool) if a.critic_opponent else 0).cuda()
-    learner = Learner(model, ref, value, a, [group[lane] for lane, _ in seats])
+    seat_delay = np.resize(delays, len(seats)) if delays else None
+    seat_name = a.name + seat_delay if delays else a.name
+    learner = Learner(model, ref, value, a, [group[lane] for lane, _ in seats], seat_name)
     it, frames_total = 0, 0
     if (run / "last.pt").exists():
         state = torch.load(run / "last.pt", map_location="cuda", weights_only=False)
@@ -509,8 +534,17 @@ def main():
         if log_path.exists():  # steps after the checkpoint are replayed: drop their lines
             keep = [x for x in log_path.read_text().splitlines() if json.loads(x)["iter"] <= it]
             log_path.write_text("".join(x + "\n" for x in keep))
-    me = Seats(model, seats, a.seed + it, max(d for _, d in schedule), a.own, a.name, a.items)
-    others = {spec: Opponent(brain(spec.partition(":")[0], spec, s, a.seed + it, False, True))
+    me = Seats(model, seats, a.seed + it, max(delays or [d for _, d in schedule]), a.own, seat_name, a.items)
+    luck = np.random.default_rng(a.seed + it + 1)
+    past = [spec for spec in opp if spec.startswith("faynt:@past")]
+
+    def resolve(spec):
+        if spec not in past:
+            return spec
+        options = spec.partition(",")[2]
+        return f"faynt:{draw_past(run, weights(a.init), luck)}" + (f",{options}" if options else "")
+
+    others = {spec: Opponent(brain(spec.partition(":")[0], resolve(spec), s, a.seed + it, False, True))
               for spec, s in opp.items()}
     S = len(seats)
     lane_seats = collections.defaultdict(list)
@@ -529,8 +563,11 @@ def main():
     next_game = it * lanes + lanes
     rng = np.random.default_rng(a.seed + it)
 
+    pair = [None] * lanes  # each lane's (learner's, opponent's) character
+
     def configure(lane):
-        chars = [a.character, opp_char[group[lane]]]
+        chars = [str(c) for c in rng.choice(cast, 2)] if cast else [a.character, opp_char[group[lane]]]
+        pair[lane] = tuple(chars)
         if me_port[lane] == 2:
             chars.reverse()
         stage = melee.Stage[stage_of(game_no[lane] + int(rng.integers(6)) * 2, STAGES)]
@@ -554,13 +591,13 @@ def main():
     def agent(name, char):
         return types.SimpleNamespace(name=name, character=melee.Character[char], cpu_level=0)
 
-    pubs = {}
+    pubs, who = {}, "all" if cast else a.character.title()
     for g, (name, _) in enumerate(pool):
         for lane in [x for x in range(lanes) if group[x] == g][:a.publish]:
-            ag = {me_port[lane]: agent(f"learner step {it}", a.character),
-                  3 - me_port[lane]: agent("learner" if name == "self" else names[g], opp_char[g])}
+            ag = {me_port[lane]: agent(f"learner step {it}", pair[lane][0]),
+                  3 - me_port[lane]: agent("learner" if name == "self" else names[g], pair[lane][1])}
             pubs[lane] = MatchPublisher(ag, stage[lane], "sim", 10**6, 60000 + lane, None,
-                                        meta=dict(source="training", label=f"RL {a.run}: {a.character.title()} vs {names[g]}"))
+                                        meta=dict(source="training", label=f"RL {a.run}: {who} vs {names[g]}"))
     pub_game = collections.Counter()
     record, last_arm = {}, 0.0  # lane -> (name, encoder, chunks)
 
@@ -575,13 +612,14 @@ def main():
             seconds=(int(ob["frame_id"]) + 123) / 60, replay=None))
 
     stats = collections.defaultdict(lambda: collections.defaultdict(float))
+    matchups = collections.defaultdict(lambda: [0.0, 0])  # opponent:mine-theirs -> won, played
     log = open(run / "rl.jsonl", "a")
     pending = None  # (columns, reset, states) of the bootstrap frame, the next step's first frame
     first, again = True, False
     try:
         while it < a.steps:
             t0 = time.monotonic()
-            me.delay = ladder.delay if ladder else delay_at(schedule, it)
+            me.delay = seat_delay if delays else ladder.delay if ladder else delay_at(schedule, it)
             snaps = []
             ep = collections.defaultdict(float)  # reward sums per group
             for k in range(a.frames + 1):
@@ -653,6 +691,10 @@ def main():
                     st["played"] += 1
                     st["won"] += 0.5 if lead == 0 else float(lead > 0)
                     st["margin"] += margin
+                    if cast:
+                        cell = matchups[f"{names[group[lane]]}:{'-'.join(pair[lane])}"]
+                        cell[0] += 0.5 if lead == 0 else float(lead > 0)
+                        cell[1] += 1
                     if lane in pubs:
                         finish_publish(lane, ob)
                     if lane in record:
@@ -674,23 +716,28 @@ def main():
                         if cand:
                             x = cand[0]
                             enc = Encoder(stage[x], [1, 2])
-                            nm = f"step{it:05d}-{a.character.lower()}-vs-{names[g]}"
+                            nm = f"step{it:05d}-{pair[x][0].lower()}-vs-{names[g].strip('@')}"
+                            nm += f"-{pair[x][1].lower()}" if cast else ""
                             record[x] = (nm, enc, [enc.frame(env.current_frame[x], None)])
             collect_s = time.monotonic() - t0
             t1 = time.monotonic()
-            m = learner.update(buf, snaps, it, me.delay)
+            m = learner.update(buf, snaps, it, 0 if delays else me.delay)
             update_s = time.monotonic() - t1
             buf.roll()
             it += 1
             seat_frames = a.frames * S
             line = dict(iter=it, frames=frames_total, fps=round(a.frames * lanes / collect_s),
-                        collect_s=round(collect_s, 1), update_s=round(update_s, 1), time=time.time(), delay=me.delay,
+                        collect_s=round(collect_s, 1), update_s=round(update_s, 1), time=time.time(),
+                        delay=max(delays) if delays else me.delay,
                         reward_per_min=float(sum(ep.values()) / (seat_frames / 3600)),
                         kl=m.get("kl_ref", m.get("kl_ref_now", 0.0)),
                         played={names[g]: int(s["played"]) for g, s in stats.items()},
                         won={names[g]: float(s["won"]) for g, s in stats.items()},
                         margin={names[g]: float(s["margin"]) for g, s in stats.items()},
                         **{k: (round(v, 6) if isinstance(v, float) else v) for k, v in m.items()})
+            if cast:
+                line["matchups"] = dict(matchups)
+                matchups = collections.defaultdict(lambda: [0.0, 0])
             if a.balance:
                 line["lanes"] = {n: k for n, (_, k) in zip(names, pool)}
             judged = [g for g in stats if judges(pool[g][0])]
@@ -705,6 +752,9 @@ def main():
                 continue
             if it % a.save_every == 0 or it == a.steps:
                 save(run, it, frames_total, model, value, learner, a.init, level=ladder.level if ladder else 0)
+                for spec in past:  # copied into the recorded step's own weights
+                    old = AutoModel.from_pretrained(draw_past(run, weights(a.init), luck), trust_remote_code=True)
+                    others[spec].brain.model.load_state_dict(old.state_dict())
                 if a.balance and it < a.steps:
                     log.flush()
                     now = balanced(pool, names, [json.loads(x) for x in (run / "rl.jsonl").read_text().splitlines()])

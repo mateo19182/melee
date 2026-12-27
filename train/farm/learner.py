@@ -57,13 +57,14 @@ def _attention(layer, normed, positions, prefix_k, prefix_v, mask):
 def score(policy, game, prev, target, reset, snap, valid=None, name=None):
     """Teacher-forced controller logits for a rollout. `game`: tensor_batch game states [S, T]; `prev`: the
     controller labels the model reads at each frame (p0's current controller); `target`: the sampled labels;
-    `reset[s, t]`: a game starts at frame t; `snap`: the actor's cache at frame 0; `name`: the name code our own models are told.
+    `reset[s, t]`: a game starts at frame t; `snap`: the actor's cache at frame 0; `name`: the name
+    code our own models are told, one for all seats or a tensor of one per seat.
     Returns {buttons, main_stick}."""
     backbone, head = policy.backbone, policy.controller_head
     S, T = reset.shape
     dev = reset.device
     labels = native(policy)._controller_labels(policy.codec, prev)
-    code = None if name is None else torch.full((S, T), name, device=dev)
+    code = None if name is None else torch.as_tensor(name, device=dev).long().reshape(-1, 1).expand(S, T)
     encoded = policy.encoder(game, labels, player_name=code)
     projected = backbone.input_projection(encoded)
 

@@ -87,4 +87,5 @@ Loss is validation loss, summed over the four controller heads. "vs CPU 9" is wi
 | [E58](E58-own-rl-6-d2.md) | 12-26 | done | Yoshi's third round, with our Falco and automatic opponents | step 400 wins 33 of 48 against the newest Fox (18 at the start), 43 against our Falco (24) and 37 against the live Yoshi, and 63 of 64 in Dolphin | Works; candidate for the ladder |
 | [E59](E59-own-marth.md) | 12-26 | running | Our own Marth to practise against, by RL from the imitation stage |  |  |
 | [E60](E60-own-peach.md) | 12-27 | running | Our own Peach to practise against, imitation and then RL |  |  |
+| [E61](E61-shared-model.md) | 12-27 | planned | One model for several characters, by self-play from the all-character base |  |  |
 <!-- index:end -->
