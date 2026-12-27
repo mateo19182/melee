@@ -59,3 +59,5 @@ The first 150 steps gained only the Falco matchup; every goal is met from step 3
 ## Verdict
 
 Works: better than the live Yoshi head to head, and against the newest Fox and our Falco. Nothing in the pool plays like nescio's Marth or Peach, so those matchups are not expected to change (E59, E60).
+
+Live on stomped.dev as `m19182-yoshi` since 2026-12-27 11:34, in place of E57 step 400 (196-13 there).
