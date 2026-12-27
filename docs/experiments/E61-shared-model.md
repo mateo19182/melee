@@ -36,6 +36,8 @@ Launched 2026-12-27 13:24, sharing the GPU with E59.
 
 **Exam** (`shared.sh exam`), steps 0, 200, 400, 600 and 800 at 2 frames, 24 games as each of the four characters against Phillip's v6.2 Fox, Falco and Marth, its super-gm Sheik, HAL's Master Fox and Faynt's Arena Fox: 144 games a character.
 
+While E59 trains on the same GPU only the four Phillip opponents play (`shared.sh tests`): HAL ran out of GPU memory. HAL and Faynt catch up on the saved checkpoints when E59 ends.
+
 - **Works:** at step 800 every character wins at least 30 more of its 144 than at step 0, and none loses ground against any one opponent (4 games or more).
 - **Not too thin:** a quarter of the learner's seats play Yoshi, so step 800 has had about as much Yoshi as `ctl-own-6e5` (Yoshi only, no delay) at step 225. Its Yoshi wins 24 or more of 48 against that checkpoint at no delay. `ctl-own-6e5` started from a Yoshi fine-tune, so this is a hard bar.
 - **Learning carries over** if it also wins 24 of 48 against `ctl-own-6e5` step 400.
