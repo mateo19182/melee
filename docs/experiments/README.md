@@ -84,6 +84,7 @@ Loss is validation loss, summed over the four controller heads. "vs CPU 9" is wi
 | [E55](E55-own-characters.md) | 12-24 | done | Specialists for the other characters, the imitation stage | all three beat the base at their character (Marth 52 of 64, Fox 45, Falco 44), a smaller gain than Yoshi's 56; the Fox still wins 0 of 48 against our Yoshi | Good enough to start RL from; imitation alone does not make a sparring partner |
 | [E56](E56-own-falco.md) | 12-25 | done | A Falco to practise against | step 700 wins 29 of 48 against E54 step 200 and 24 against the live Yoshi (E57 step 400); on stomped.dev step 600 went 10-16 | Works as a sparring partner; in Yoshi's pool from E58 |
 | [E57](E57-own-rl-5-d2.md) | 12-25 | done | Yoshi's second round against our Foxes | step 400 wins 44 and 32 of 48 against the two new Foxes (23 and 4 at the start), 35 against E54 step 200 and 57 of 57 in Dolphin; a third new Fox reaches 36 of 48 against it in 150 steps | Works, live since 12-26; still exploitable, a little more slowly |
-| [E58](E58-own-rl-6-d2.md) | 12-26 | running | Yoshi's third round, with our Falco and automatic opponents |  |  |
+| [E58](E58-own-rl-6-d2.md) | 12-26 | done | Yoshi's third round, with our Falco and automatic opponents | step 400 wins 33 of 48 against the newest Fox (18 at the start), 43 against our Falco (24) and 37 against the live Yoshi, and 63 of 64 in Dolphin | Works; candidate for the ladder |
 | [E59](E59-own-marth.md) | 12-26 | running | Our own Marth to practise against, by RL from the imitation stage |  |  |
+| [E60](E60-own-peach.md) | 12-27 | running | Our own Peach to practise against, imitation and then RL |  |  |
 <!-- index:end -->
