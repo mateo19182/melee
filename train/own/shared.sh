@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # E61: one model on four characters, by self-play from the all-character base; and its exam against bots it never meets
-# in training. `shared.sh train`, `exam` or `tests`, each as its own systemd-run unit.
+# in training. `shared.sh train`, `exam`, `tests` or `specialists`, each as its own systemd-run unit.
 R=/home/mateo/projects/ai/melee-llm; W=$R/vendor/Faynt-Tournament; PY=$W/.venv/bin/python; RUN=own-shared-1
 export PYTHONPATH=. MELEE_WEB_DATA=$R/data
 cd "$(dirname "$(realpath "$0")")/.." || exit 1
@@ -21,5 +21,13 @@ tests) # while E59 also trains: one test at a time, and only opponents that play
             "faynt:ctl-own-s300,name=37,$O/YOSHI,faynt:own-rl-5-d2-s400,name=37,$O/YOSHI" >> /mnt/data/melee/runs/own-marth-x1-eval.log 2>&1
         own/shared.sh exam --once --opponents "$PHILLIP"
     done ;;
-*) echo "usage: $0 train|exam|tests"; exit 2 ;;
+specialists) # our one-character models on the Phillip part of the exam: finished, then with the pilot's practice at step 200
+    C=$R/data/train/runs; ME=name=37,$O
+    for me in "own-falco-x2-s700,$ME/FALCO" "$C/own-marth-x1/ckpt/step-00500,$ME/MARTH" "own-rl-6-d2-s400,$ME/YOSHI" \
+        "$C/own-falco-x2/ckpt/step-00100,$ME/FALCO" "$C/own-marth-x1/ckpt/step-00100,$ME/MARTH" "$C/ctl-own-6e5/ckpt/step-00075,$ME/YOSHI"; do
+        for o in ${PHILLIP//,/ }; do
+            "$PY" -m farm.run "faynt:$me" "$o" --games 24 --lanes 24 --seed 10000 --out /mnt/data/melee/runs/$RUN-specialists
+        done
+    done ;;
+*) echo "usage: $0 train|exam|tests|specialists"; exit 2 ;;
 esac

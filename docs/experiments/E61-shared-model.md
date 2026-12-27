@@ -47,4 +47,18 @@ If it works: add Sheik, Captain Falcon, Jigglypuff and Peach, and train a fresh 
 
 ## Result
 
+**Step 200 (12-27), the Phillip part of the exam,** wins of 96 (stocks a game):
+
+| Playing as | Pilot, step 0 | Pilot, step 200 | Specialist, similar practice | Specialist, finished |
+|---|---|---|---|---|
+| Fox | 1 (-2.86) | 45 (-0.19) | | |
+| Falco | 1 (-2.85) | 24 (-1.10) | 14 (-1.38), `own-falco-x2` step 100 | 84 (+1.47), step 700 |
+| Marth | 0 (-3.14) | 25 (-0.88) | 8 (-1.89), `own-marth-x1` step 100 | 68 (+0.92), step 500 |
+| Yoshi | 0 (-2.88) | 36 (-0.54) | 14 (-1.56), `ctl-own-6e5` step 75 | 96 (+3.35), E58 step 400 |
+
+- All 16 pairings improved. Weakest: Falco against Phillip's Fox (0 of 24) and Yoshi against its Sheik (2 of 24).
+- **Similar practice** counts policy steps times learner seats: about 5,000 to 5,900 a character, after the 23 warm-up steps. At that point the shared model is ahead at all three characters, though the specialists started from an imitation stage on their own character. The runs also differ in opponents, and `ctl-own-6e5` trained at no delay but played here at 2 frames.
+- **The exam is too easy at the top.** The Falco that wins 84 of 96 went 0-25 against `dragon` on stomped.dev, and the live Yoshi wins all 96. It follows early progress; it does not predict the ladder.
+- Step 0 wins almost nothing, so stocks a game are read next to wins.
+
 ## Verdict
