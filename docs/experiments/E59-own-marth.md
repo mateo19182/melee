@@ -27,4 +27,17 @@ follows: E55, E56
 
 ## Result
 
+| Step | `ctl-own-6e5` step 300 | E57 step 400 |
+|---|---|---|
+| 0 | 0 | 0 |
+| 50 | 0 | 0 |
+| 100 | 7 | 0 |
+| 150 | 28 | 0 |
+| 200 | 28 | 0 |
+| 250 | 37 | 0 |
+| 300 | 46 | 1 |
+| 350 | 45 | 1 |
+
+**Second pool, from step 350:** in the last 50 steps it won every game against `own-yoshi2-ft` and `ctl-own-6e5` steps 50 and 150 (104 games). Their slots went to E58's Yoshi (step 400), our Fox (`own-fox-x4` step 100) and our Falco (`own-falco-x2` step 700), its first opponents that are not Yoshi.
+
 ## Verdict
