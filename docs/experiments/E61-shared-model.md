@@ -2,7 +2,7 @@
 id: E61
 title: One model for several characters, by self-play from the all-character base
 date: 2026-12-27
-status: planned
+status: running
 result:
 verdict:
 runs: own-shared-1
@@ -29,6 +29,8 @@ The goal is a bot for every competitive character that holds up against bots and
 - **Delay:** 0 to 4 frames, dealt over the learner's seats and told to each by its name code (`--delays`).
 - **Lanes, 64:** itself 48, two of its own earlier checkpoints 6 each (`@past1`, `@past2`, drawn again at every save, newer ones likelier), the base under Platinum, Diamond, Master and pro name codes 4.
 - **No outside bot in training.** Phillip, HAL and Faynt are only the exam.
+
+Launched 2026-12-27 13:24, sharing the GPU with E59.
 
 ## Judged by
 

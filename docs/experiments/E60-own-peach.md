@@ -2,9 +2,9 @@
 id: E60
 title: Our own Peach to practise against, imitation and then RL
 date: 2026-12-27
-status: running
-result:
-verdict:
+status: done
+result: imitation stage finished, validation loss on Peach games 0.7299 at step 500 to 0.6969 at step 15,000 (no delay); no games played, no RL
+verdict: Stage 2 dropped for the shared model (E61)
 runs: own-peach-ft
 prs:
 follows: E55, E59
@@ -26,4 +26,8 @@ follows: E55, E59
 
 ## Result
 
+Stage 1 ran to step 15,258 (12-27). Validation on Peach games, step 500 to 15,000: 0.7299 to 0.6969 at no delay, 0.7311 to 0.6978 at 2 frames. The 48 farm games were not played, and stage 2 was not started.
+
 ## Verdict
+
+Stopped after the imitation stage: single-character training gives way to one shared model ([E61](E61-shared-model.md)). `own-peach-ft` stays as a possible opponent or exam.
