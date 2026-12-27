@@ -68,6 +68,11 @@ def _column(games, path):
     return np.array(values)
 
 
+def codes(name, batch):
+    """The name code of each row: one for all, or one per row."""
+    return None if name is None else torch.as_tensor(name, device="cuda").long().expand(batch).clone()
+
+
 class GraphStep:
     """Faynt's batched step recorded once as a CUDA graph and replayed every frame.
 
@@ -82,7 +87,7 @@ class GraphStep:
 
         batched_cache(model)
         # on self: the graph reads this memory on every replay, and a local would be freed with `run`
-        self.code = code = None if name is None else torch.full((batch,), name, device="cuda")
+        self.code = code = codes(name, batch)
         kv = type(model.init_cache(1, device="cuda"))
         if not getattr(kv, "_masked_reset", False):
             def reset_slots(self, reset_mask):
@@ -176,7 +181,7 @@ class EagerStep:
 
         batched_cache(model)
         self.model, self.temperature = model, temperature
-        self.code = None if name is None else torch.full((batch,), name, device="cuda")
+        self.code = codes(name, batch)
         self.state = model.example_inputs(batch, None, device="cuda")["game_state_t"]
         self.inputs = list(_leaves(self.state))
         self.cache = model.init_cache(batch, device="cuda")
@@ -218,7 +223,8 @@ class FayntBrain(Brain):
     name such as 10M-Arena or a checkpoint directory). With delay N, the pad chosen after reading frame F is applied
     on frame F + 1 + N, as on stomped.dev at lead N + 1; the model is unaware of it. With own=1 the model reads its
     own last pad as its controller instead of the one the game applied (N frames older). Our own models (train/own)
-    also take name=CODE, the name code of the delay they are told, and items=4, the item limit of their data."""
+    also take name=CODE, the name code of the delay they are told (A+B+C: dealt over the seats), and items=4, the item
+    limit of their data."""
 
     def __init__(self, spec, seats, seed=0, check=False, graph=True):
         from transformers import AutoModel
@@ -228,7 +234,7 @@ class FayntBrain(Brain):
         o = dict(x.split("=", 1) for x in options)
         self.model = AutoModel.from_pretrained(weights(variant), trust_remote_code=True).eval().cuda()
         temperature = float(o.get("temperature", 1.0))
-        name = int(o["name"]) if "name" in o else None
+        name = np.resize([int(x) for x in o["name"].split("+")], len(self.seats)) if "name" in o else None
         self.step = (GraphStep if graph else EagerStep)(self.model, len(self.seats), temperature, seed, name)
         self.items = int(o.get("items", 0))
         self.held, self.moved, self.pressed = np.tile(NEUTRAL[:2], (len(self.seats), 1)), 0, 0  # main stick changes
