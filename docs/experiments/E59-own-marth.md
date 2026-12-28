@@ -2,9 +2,9 @@
 id: E59
 title: Our own Marth to practise against, by RL from the imitation stage
 date: 2026-12-26
-status: running
-result:
-verdict:
+status: done
+result: step 800 wins 37 of 48 against E57 step 400 and 21 of 48 against the live Yoshi (E58 step 400)
+verdict: Works; past level with E57 step 400 between steps 700 and 750, about as long as Falco took
 runs: own-marth-x1
 prs:
 follows: E55, E56
@@ -37,7 +37,20 @@ follows: E55, E56
 | 250 | 37 | 0 |
 | 300 | 46 | 1 |
 | 350 | 45 | 1 |
+| 400 | 44 | 0 |
+| 450 | 45 | 0 |
+| 500 | 43 | 2 |
+| 550 | 44 | 5 |
+| 600 | 48 | 10 |
+| 650 | 44 | 10 |
+| 700 | 46 | 17 |
+| 750 | 48 | 25 |
+| 800 | 47 | 37 |
 
 **Second pool, from step 350:** in the last 50 steps it won every game against `own-yoshi2-ft` and `ctl-own-6e5` steps 50 and 150 (104 games). Their slots went to E58's Yoshi (step 400), our Fox (`own-fox-x4` step 100) and our Falco (`own-falco-x2` step 700), its first opponents that are not Yoshi.
 
+Step 800 against E58 step 400, the live Yoshi: 21 of 48 (-0.21 stocks a game).
+
 ## Verdict
+
+Works, and was still climbing at the end. No faster than Falco (E56): level with E57 step 400 between steps 700 and 750. The climb came from step 500, long after the pool change, so it does not show what that change did. It was not tried on stomped.dev.

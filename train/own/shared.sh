@@ -29,5 +29,15 @@ specialists) # our one-character models on the Phillip part of the exam: finishe
             "$PY" -m farm.run "faynt:$me" "$o" --games 24 --lanes 24 --seed 10000 --out /mnt/data/melee/runs/$RUN-specialists
         done
     done ;;
-*) echo "usage: $0 train|exam|tests|specialists"; exit 2 ;;
+mirrors) # a checkpoint's characters against our finished specialists, and its Yoshi against the Yoshi-only run: mirrors STEP
+    C=$R/data/train/runs; P=faynt:$C/$RUN/ckpt/step-$2
+    match() { "$PY" -m farm.run "$1" "$2" --games 48 --lanes 48 --seed 10000 --out /mnt/data/melee/runs/$RUN-mirrors; }
+    match "$P,name=37,$O/FOX" "faynt:own-fox-x4-s100,delay=2,own=1/FOX"
+    match "$P,name=37,$O/FALCO" "faynt:own-falco-x2-s700,name=37,$O/FALCO"
+    match "$P,name=37,$O/MARTH" "faynt:$C/own-marth-x1/ckpt/step-00650,name=37,$O/MARTH"
+    match "$P,name=37,$O/YOSHI" "faynt:own-rl-6-d2-s400,name=37,$O/YOSHI"
+    for s in 00225 00400; do
+        match "$P,name=35,items=4,own=1/YOSHI" "faynt:$C/ctl-own-6e5/ckpt/step-$s,name=35,items=4,own=1/YOSHI"
+    done ;;
+*) echo "usage: $0 train|exam|tests|specialists|mirrors STEP"; exit 2 ;;
 esac
