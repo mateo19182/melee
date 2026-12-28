@@ -2,9 +2,9 @@
 id: E61
 title: One model for several characters, by self-play from the all-character base
 date: 2026-12-27
-status: running
-result:
-verdict:
+status: done
+result: from 2 to 323 of 384 against four Phillip agents it never met in training and from 4 to 93 of 96 against HAL; its Yoshi wins 31 of 48 against a Yoshi-only run with as much Yoshi practice; its characters win 10, 18, 12 and 0 of 48 against our finished Fox, Falco, Marth and Yoshi
+verdict: Works; sharing a model does not slow the characters down. Next, all eight
 runs: own-shared-1
 prs:
 follows: E27, E39, E47, E58
@@ -61,4 +61,32 @@ If it works: add Sheik, Captain Falcon, Jigglypuff and Peach, and train a fresh 
 - **The exam is too easy at the top.** The Falco that wins 84 of 96 went 0-25 against `dragon` on stomped.dev, and the live Yoshi wins all 96. It follows early progress; it does not predict the ladder.
 - Step 0 wins almost nothing, so stocks a game are read next to wins.
 
+**All steps,** wins of 96 against the four Phillip agents (stocks a game), and of 24 against HAL:
+
+| Step | Fox | Falco | Marth | Yoshi | HAL: Fox, Falco, Marth, Yoshi |
+|---|---|---|---|---|---|
+| 0 | 1 (-2.86) | 1 (-2.85) | 0 (-3.14) | 0 (-2.88) | 2, 2, 0, 0 |
+| 200 | 45 (-0.19) | 24 (-1.10) | 25 (-0.89) | 36 (-0.54) | 23, 19, 20, 16 |
+| 400 | 82 (+1.49) | 65 (+0.66) | 60 (+0.58) | 46 (-0.10) | 24, 23, 23, 21 |
+| 600 | 81 (+1.69) | 66 (+0.81) | 70 (+1.06) | 60 (+0.54) | 24, 23, 24, 22 |
+| 800 | 92 (+2.32) | 80 (+1.45) | 80 (+1.56) | 71 (+0.98) | 24, 22, 23, 24 |
+
+No pairing ended below step 0. Yoshi against Phillip's Sheik went 0, 2, 2, 3, 12 of 24. Faynt's Arena Fox lost all 24 to every character from step 0 on: it does not cope with the 2 frames of delay it was given, so it measures nothing.
+
+**Mirror matches against our finished specialists,** wins of 48 at 2 frames (stocks a game):
+
+| Step | Fox, `own-fox-x4` s100 | Falco, `own-falco-x2` s700 | Marth, `own-marth-x1` s650 | Yoshi, E58 s400 |
+|---|---|---|---|---|
+| 400 | 2 (-2.27) | 12 (-1.00) | 7 (-1.50) | 0 (-3.27) |
+| 600 | 5 (-2.00) | 14 (-0.94) | 15 (-1.08) | 0 (-3.08) |
+| 800 | 10 (-1.25) | 18 (-0.38) | 12 (-0.83) | 0 (-3.08) |
+
+**Against the Yoshi-only run** at no delay, step 800's Yoshi: 31 of 48 (+0.71) against `ctl-own-6e5` step 225, which had as much Yoshi practice, and 18 of 48 (-0.46) against step 400, which had about twice as much.
+
+**The run:** no step undone; entropy rose from 0.70 at step 100 to 0.78, KL from the base from 0.01 to 0.12. About 95 s a step alone on the GPU, 75 of them playing games. systemd-oomd killed it twice on 12-28 when other jobs filled the machine's memory; it resumed from its last checkpoint.
+
 ## Verdict
+
+Works: every character passed the exam bar and none is held back by sharing. "Learning carries over" is not met: the Yoshi does not beat a run with twice its practice, so the gain over equal practice is moderate. It is far from our ladder Yoshi, which has had more than 20 times the Yoshi practice.
+
+The Phillip and HAL exam is nearly used up; mirror matches against our specialists are the yardstick for the next run.
