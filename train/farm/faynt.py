@@ -11,10 +11,10 @@ import torch
 
 from melee_llm.bots.bot_faynt import controller_of, oldest_items  # noqa: E402  (after .common puts the repo on sys.path)
 
+from .columns import BUTTONS, LAYOUT, ROWS, raw_rows, read
 from .common import LIVE, Brain
 
 WEIGHTS = LIVE / "vendor/Faynt-Tournament/weights"
-BUTTONS = ("A", "B", "X", "Y", "Z", "L", "R", "D_UP")
 
 
 def batched_cache(model):
@@ -68,6 +68,27 @@ def _column(games, path):
     return np.array(values)
 
 
+def matrix(games):
+    """The inputs of slippi-ai Games (one per seat) as columns.read gives them."""
+    out = np.zeros((ROWS, len(games)), np.float32)
+    for path, rows in LAYOUT.items():
+        out[rows] = np.atleast_2d(_column(games, path).T)
+    return out
+
+
+def pack(state):
+    """A model's input tensors as one matrix [ROWS, batch] on the GPU."""
+    leaves = dict(_leaves(state))
+    return torch.cat([leaves[path].float().reshape(len(leaves[path]), -1).T for path in LAYOUT])
+
+
+def unpack(feed, state):
+    """Copy a matrix of inputs [ROWS, batch] on the GPU into a model's input tensors."""
+    for path, tensor in _leaves(state):
+        rows = feed[LAYOUT[path]]
+        tensor.copy_(rows.T if tensor.dim() == 2 else rows[0])
+
+
 def codes(name, batch):
     """The name code of each row: one for all, or one per row."""
     return None if name is None else torch.as_tensor(name, device="cuda").long().expand(batch).clone()
@@ -81,7 +102,9 @@ class GraphStep:
     the graph, tensor truth values replay those answers in order. Every such check guards a `raise` (and the cache
     reset is replaced by a masked one), so control flow does not depend on the data and the recorded graph is the
     model's arithmetic alone. The constant tables the codec builds with `torch.tensor` each step are likewise
-    the warm-up's, kept alive for the graph. Sampling draws from the default CUDA generator, which graphs support."""
+    the warm-up's, kept alive for the graph. Sampling draws from the default CUDA generator, which graphs support.
+
+    One upload and one download a frame: `send` queues a frame, `receive` waits for its pads, labels and logp."""
 
     def __init__(self, model, batch, temperature, seed=0, name=None):
 
@@ -92,30 +115,31 @@ class GraphStep:
         if not getattr(kv, "_masked_reset", False):
             def reset_slots(self, reset_mask):
                 reset = reset_mask.to(device=self.keys.device, dtype=torch.bool)
-                self.keys.masked_fill_(reset.view(1, -1, 1, 1, 1), 0)
-                self.values.masked_fill_(reset.view(1, -1, 1, 1, 1), 0)
+                # the old keys and values stay: at length 0 the mask hides them
                 for t in (self.valid_length, self.write_position, self.next_position):
                     t.masked_fill_(reset, 0)
             kv.reset_slots, kv._masked_reset = reset_slots, True
         self.model, self.temperature = model, temperature
         example = model.example_inputs(batch, None, device="cuda")
         self.state = example["game_state_t"]
-        self.inputs = list(_leaves(self.state))
-        self.reset = torch.zeros(batch, dtype=torch.bool, device="cuda")
+        assert {p for p, _ in _leaves(self.state)} == set(LAYOUT)
+        self.staged = torch.zeros(ROWS + 1, batch).pin_memory()  # the inputs' rows, then the reset flags
+        self.feed = torch.cat([pack(self.state), torch.zeros(1, batch, device="cuda")])
         self.cache = model.init_cache(batch, device="cuda")
         torch.cuda.manual_seed(seed)
 
         def run():
             with torch.inference_mode():
+                unpack(self.feed, self.state)
                 out = model.step(game_state_t=self.state, controller_t=self.state.p0.controller, cache=self.cache,
-                                 reset_mask=self.reset, temperature=temperature, player_name=code)
+                                 reset_mask=self.feed[ROWS] != 0, temperature=temperature, player_name=code)
             self.button_logits = out.logits["buttons"]
             # what RL needs from the actor: the sampled categories and their log-probability
             buttons, stick = out.labels.buttons.long(), out.labels.main_stick.long()
-            self.labels = torch.stack([buttons, stick], -1)
-            self.logp = (torch.log_softmax(out.logits["buttons"].float(), -1).gather(-1, buttons[:, None])[:, 0]
-                         + torch.log_softmax(out.logits["main_stick"].float(), -1).gather(-1, stick[:, None])[:, 0])
-            return out.controller.as_packed_tensor().reshape(batch, -1)
+            logp = (torch.log_softmax(out.logits["buttons"].float(), -1).gather(-1, buttons[:, None])[:, 0]
+                    + torch.log_softmax(out.logits["main_stick"].float(), -1).gather(-1, stick[:, None])[:, 0])
+            pads = out.controller.as_packed_tensor().reshape(batch, -1).float()
+            return torch.cat([pads, buttons[:, None].float(), stick[:, None].float(), logp[:, None]], -1)
 
         truth, build, answers, constants = torch.Tensor.__bool__, torch.tensor, [], []
 
@@ -127,7 +151,7 @@ class GraphStep:
             constants.append(build(*args, **kwargs))
             return constants[-1]
 
-        side = torch.cuda.Stream()
+        self.stream = side = torch.cuda.Stream()  # its own, so that several models' steps overlap on the GPU
         side.wait_stream(torch.cuda.current_stream())
         with torch.cuda.stream(side):
             run()
@@ -143,35 +167,36 @@ class GraphStep:
         torch.Tensor.__bool__ = lambda t: next(replay_truth)
         torch.tensor = lambda *args, **kwargs: next(replay_build)
         try:
-            with torch.cuda.graph(self.graph):
+            with torch.cuda.graph(self.graph, stream=side):
                 self.out = run()
         finally:
             torch.Tensor.__bool__, torch.tensor = truth, build
         if next(replay_truth, None) is not None or next(replay_build, None) is not None:
             raise RuntimeError("the recorded step took a different path from the warm-up step")
+        self.back, self.ready = torch.zeros_like(self.out, device="cpu").pin_memory(), torch.cuda.Event()
         self.fresh = True  # the warm-up wrote history: the first real frame restarts every row
 
-    def load(self, games):
-        """Copy one frame of inputs (slippi-ai Games, one per seat) into the recorded input tensors."""
-
-        self.load_columns({path: _column(games, path) for path, _ in self.inputs})
-
-    def load_columns(self, columns):
-        for path, tensor in self.inputs:
-            tensor.copy_(torch.from_numpy(columns[path]).to(tensor.dtype), non_blocking=True)
-
-    def step(self, reset):
-        """Advance every row one frame; rows with `reset` start a new game. Returns the packed controllers on the
-        GPU: main x/y, c x/y, shoulder, A B X Y Z L R D_UP."""
-
-        self.reset.copy_(torch.from_numpy(np.asarray(reset, dtype=bool) | self.fresh), non_blocking=True)
+    def send(self, inputs, reset):
+        """Queue one frame: `inputs` [ROWS, batch] of columns.read; rows with `reset` start a new game."""
+        staged = self.staged.numpy()
+        staged[:ROWS], staged[ROWS] = inputs, np.asarray(reset, dtype=bool) | self.fresh
         self.fresh = False
-        self.graph.replay()
-        return self.out
+        self.stream.wait_stream(torch.cuda.current_stream())  # weights may have just changed there
+        with torch.cuda.stream(self.stream):
+            self.feed.copy_(self.staged, non_blocking=True)
+            self.graph.replay()
+            self.back.copy_(self.out, non_blocking=True)
+            self.ready.record()
 
-    def __call__(self, games, reset):
-        self.load(games)
-        return self.step(reset).float().cpu().numpy()
+    def receive(self):
+        """(pads [batch, 13]: main x/y, c x/y, shoulder, A B X Y Z L R D_UP; labels [batch, 2]; logp [batch])."""
+        self.ready.synchronize()
+        out = self.back.numpy()
+        return out[:, :-3].copy(), out[:, -3:-1].astype(np.int64), out[:, -1].copy()
+
+    def __call__(self, inputs, reset):
+        self.send(inputs, reset)
+        return self.receive()[0]
 
 
 class EagerStep:
@@ -183,14 +208,11 @@ class EagerStep:
         self.model, self.temperature = model, temperature
         self.code = codes(name, batch)
         self.state = model.example_inputs(batch, None, device="cuda")["game_state_t"]
-        self.inputs = list(_leaves(self.state))
         self.cache = model.init_cache(batch, device="cuda")
         self.generator = torch.Generator(device="cuda").manual_seed(seed)
 
-    def __call__(self, games, reset):
-
-        for path, tensor in self.inputs:
-            tensor.copy_(torch.from_numpy(_column(games, path)).to(tensor.dtype), non_blocking=True)
+    def __call__(self, inputs, reset):
+        unpack(torch.from_numpy(inputs).cuda(), self.state)
         with torch.inference_mode():
             out = self.model.step(game_state_t=self.state, controller_t=self.state.p0.controller, cache=self.cache,
                                   reset_mask=torch.as_tensor(np.asarray(reset, dtype=bool)).cuda(),
@@ -238,7 +260,8 @@ class FayntBrain(Brain):
         self.step = (GraphStep if graph else EagerStep)(self.model, len(self.seats), temperature, seed, name)
         self.items = int(o.get("items", 0))
         self.held, self.moved, self.pressed = np.tile(NEUTRAL[:2], (len(self.seats), 1)), 0, 0  # main stick changes
-        self.parsers = [None] * len(self.seats)
+        self.parsers = [None] * len(self.seats)  # with check, which reads as the live bot does
+        self.lanes, self.ports = (np.array(x) for x in zip(*self.seats))
         self.delay = int(o.get("delay", 0))
         self.queued = np.tile(NEUTRAL, (len(self.seats), self.delay + 1, 1))  # [seat, delay + 1, pad], oldest first
         self.own = o.get("own") == "1"
@@ -247,6 +270,25 @@ class FayntBrain(Brain):
         from slippi_db.parse_libmelee import Parser
 
         return Parser(ports=(port, 3 - port)).get_game
+
+    def submit(self, frame):
+        """Queue this frame on the GPU; `collect` returns its raw input rows."""
+        self.frame = frame
+        if self.checker is None and isinstance(self.step, GraphStep):
+            reset = frame.fresh[self.lanes]
+            self.queued[reset] = NEUTRAL
+            self.step.send(read(frame.obs, frame.inputs, frame.has_input, self.lanes, self.ports, self.items,
+                                self.queued[:, -1] if self.own else None), reset)
+
+    def collect(self):
+        if self.checker is not None or not isinstance(self.step, GraphStep):
+            return self.act(self.frame)
+        self.queued = np.concatenate([self.queued[:, 1:], self.step.receive()[0][:, None]], axis=1)
+        now, live = self.queued[:, 0], self.frame.active[self.lanes]
+        self.pressed += int(live.sum())
+        self.moved += int((live & (now[:, :2] != self.held).any(1)).sum())
+        self.held[live] = now[live, :2]
+        return raw_rows(now, self.rows)
 
     def decide(self, states, frame):
         reset = np.zeros(len(self.seats), bool)
@@ -261,7 +303,7 @@ class FayntBrain(Brain):
             if self.items:
                 game = oldest_items(game, states[lane], self.items)
             self.last_read[i] = game
-        actions = self.step(self.last_read, reset)
+        actions = self.step(matrix(self.last_read), reset)
         self.queued[reset] = NEUTRAL
         self.queued = np.concatenate([self.queued[:, 1:], actions[:, None]], axis=1)
         for i, (lane, _) in enumerate(self.seats):

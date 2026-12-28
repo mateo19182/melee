@@ -72,9 +72,7 @@ def test_graph_step_matches_eager():
     cache, worst = model.init_cache(batch, device="cuda"), 0.0
     for t, (state, controller) in enumerate(_frames(model, batch, n)):
         reset = [t == 0 or (t, r) in resets for r in range(batch)]
-        for (_, ours), (_, theirs) in zip(graph.inputs, farm._leaves(state)):
-            ours.copy_(theirs)
-        graph.step(reset)
+        graph(farm.pack(state).cpu().numpy(), reset)
         with torch.inference_mode():
             eager = model.step(game_state_t=state, controller_t=state.p0.controller, cache=cache,
                                reset_mask=torch.tensor(reset, device="cuda"), sample=False)
@@ -94,9 +92,7 @@ def test_graph_step_keeps_the_name_code():
     cache, worst = model.init_cache(batch, device="cuda"), 0.0
     code = torch.full((batch,), name, device="cuda")
     for t, (state, controller) in enumerate(_frames(model, batch, 40)):
-        for (_, ours), (_, theirs) in zip(graph.inputs, farm._leaves(state)):
-            ours.copy_(theirs)
-        graph.step([t == 0] * batch)
+        graph(farm.pack(state).cpu().numpy(), [t == 0] * batch)
         with torch.inference_mode():
             eager = model.step(game_state_t=state, controller_t=state.p0.controller, cache=cache, sample=False,
                                reset_mask=torch.full((batch,), t == 0, device="cuda"), player_name=code)
