@@ -1,0 +1,50 @@
+---
+id: E62
+title: A faster trainer, then Muon and more updates per step
+date: 2026-12-28
+status: running
+result:
+verdict:
+runs: rcp-adam, rcp-adam-mb4, rcp-muon
+prs:
+follows: E61, E39, E42
+---
+
+## Question
+
+E61 works, and the next stage adds four characters. At 95 s a step it would take 3.5 days to give each character a finished Falco's practice, and 20 times that for the ladder Yoshi's.
+
+1. **Can the same step run several times faster without changing what is learned?**
+2. **Does the policy learn more from the same games** with Muon, or with more updates per step? Our imitation training uses Muon (E39); RL has always used Adam, and makes two updates from 229,000 decisions, each moving the policy by a KL of about 0.00003 against a guard at 0.005.
+
+## Setup
+
+**The trainer.** Three quarters of a step went on playing the games, nearly all of it on building Python objects seat by seat around the GPU call. Changes:
+
+- **Inputs, pads and rewards for all seats at once** (`farm/columns.py`), instead of through libmelee and slippi-ai objects. `tests/test_columns.py` plays 12 games on all stages, Ice Climbers and item users among them, and requires every input and every pressed pad to be equal to the old path's, and rewards to within 1e-12.
+- **256 lanes for 512 frames** instead of 64 for 2,048: the same games' worth of data a step. A model's step costs the GPU about 5 ms however few seats it has.
+- **Models of a frame side by side** on the GPU, each on its own stream, with one upload and one download each.
+- **The simulator on 8 threads** (`farm/envs.py`; games are byte-identical to one thread's).
+- **`--compile`** for the update (3 to 6 times faster a pass, outputs equal to 5e-5 on logits of up to 66), and the actors' caches stay on the GPU (2.4 GB).
+
+**The runs** (`train/own/recipes.sh all`), 200 steps each from `own-pre2-10m` with the pilot's settings:
+
+| Run | Change |
+|---|---|
+| `rcp-adam` | none: the pilot's recipe on the new trainer |
+| `rcp-adam-mb4` | `--minibatches 4`: eight policy updates a step instead of two |
+| `rcp-muon` | `--muon 0.0017`: Muon on the backbone's attention and feed-forward matrices, Adam on the rest. The rate gives those matrices Adam's root-mean-square step at 6e-5 |
+
+## Judged by
+
+At step 200, 2 frames:
+
+- **Same learning:** `rcp-adam` wins 77 to 115 of 192 in the four mirrors against the pilot's step 200 (even, two standard errors and a little), and about as many of the 384 Phillip exam games as the pilot's 130 (100 or more).
+- **A better recipe:** 115 or more of 192 in the mirrors against `rcp-adam`, and no fewer Phillip wins. If both win, a fourth run combines them.
+- No step undone by the guard.
+
+One seed each: a small difference would not show.
+
+## Result
+
+## Verdict

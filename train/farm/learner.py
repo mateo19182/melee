@@ -20,6 +20,27 @@ def native(policy):
     return sys.modules[type(policy).__module__]
 
 
+def compiled(fn, *modules):
+    """`fn` under torch.compile. The model's range checks (`if bool(x.any()): raise`) would split it at every one, so
+    inside it they pass: `modules` are the faynt_native modules `fn` runs."""
+    fast = torch.compile(fn)
+
+    def call(*args, **kwargs):
+        for module in modules:
+            module.bool = _passes
+        try:
+            return fast(*args, **kwargs)
+        finally:
+            for module in set(modules):
+                del module.bool
+
+    return call
+
+
+def _passes(_):
+    return False
+
+
 @dataclasses.dataclass
 class Snapshot:
     """An actor cache at a rollout's first frame, as chronological per-layer keys and values (newest last)."""
@@ -37,9 +58,6 @@ class Snapshot:
         return cls(keys=cache.keys.gather(2, gather), values=cache.values.gather(2, gather),
                    length=cache.valid_length.clone(), position=cache.next_position.clone())
 
-    def to(self, device):
-        return Snapshot(*(t.to(device, non_blocking=True) for t in dataclasses.astuple(self)))
-
     def pick(self, seats):
         return Snapshot(self.keys[:, seats], self.values[:, seats], self.length[seats], self.position[seats])
 
@@ -56,16 +74,15 @@ def _attention(layer, normed, positions, prefix_k, prefix_v, mask):
 
 def score(policy, game, prev, target, reset, snap, valid=None, name=None):
     """Teacher-forced controller logits for a rollout. `game`: tensor_batch game states [S, T]; `prev`: the
-    controller labels the model reads at each frame (p0's current controller); `target`: the sampled labels;
+    labels of the controller the model reads at each frame (p0's current one); `target`: the sampled labels;
     `reset[s, t]`: a game starts at frame t; `snap`: the actor's cache at frame 0; `name`: the name
     code our own models are told, one for all seats or a tensor of one per seat.
     Returns {buttons, main_stick}."""
     backbone, head = policy.backbone, policy.controller_head
     S, T = reset.shape
     dev = reset.device
-    labels = native(policy)._controller_labels(policy.codec, prev)
     code = None if name is None else torch.as_tensor(name, device=dev).long().reshape(-1, 1).expand(S, T)
-    encoded = policy.encoder(game, labels, player_name=code)
+    encoded = policy.encoder(game, prev, player_name=code)
     projected = backbone.input_projection(encoded)
 
     t = torch.arange(T, device=dev)
@@ -88,7 +105,7 @@ def score(policy, game, prev, target, reset, snap, valid=None, name=None):
                                                          snap.keys[i], snap.values[i], mask)))
         values.append(backbone._ffn_transform(layer, layer.ffn_residual(values)))
     hidden = backbone.final_norm(backbone.output_residual(values))
-    return head(hidden, previous_controller=prev, teacher_forcing_targets=target).logits
+    return head._predict(hidden, prev, teacher=target)[0]
 
 
 def log_probs(logits):
@@ -129,9 +146,11 @@ class Value(torch.nn.Module):
         self.mix = torch.nn.Sequential(torch.nn.Linear(width + 32, width), torch.nn.SiLU()) if opponents else None
 
     def forward(self, game, prev, reset, valid, opponent=None):
-        encoded = self.encoder(game, native(self.backbone)._controller_labels(self.codec, prev))
-        hidden, _ = self.backbone(encoded, reset_mask=reset, padding_mask=valid)
-        hidden = hidden.float()
+        net, (batch, time) = self.backbone, reset.shape
+        projected = net.input_projection(self.encoder(game, prev))
+        positions = net._positions(batch, time, reset.device, reset, valid)
+        mask = net._segmented_attention_mask(batch, time, reset.device, reset, valid)
+        hidden = net._parallel(projected, positions, mask, valid).float()
         if self.who is not None:
             who = self.who(opponent)[:, None].expand(-1, hidden.shape[1], -1)
             hidden = self.mix(torch.cat([hidden, who], -1))

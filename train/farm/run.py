@@ -169,13 +169,12 @@ def play(a, b, games, lanes=64, out=None, seed=0, ucf=True, check=False, first=0
                 future = shadow.current_frame
                 guesses.append((frames_played + N, live, np.array(game)[live], future["slots"][live][:, :2].copy()))
                 ahead = Frame(future, sraw.copy(), np.ones(lanes, bool), fresh, active, None)
-            remote = [(seats, br) for seats, br in brains if hasattr(br, "submit")]
-            for _, br in remote:
-                br.submit(frame)  # brain processes work while this one steps its own
+            for (key, _), (_, br) in zip(groups.items(), brains):  # brain processes and the GPU work side by side
+                br.submit(ahead if N and key == looks else frame)
             raw = env.raw_action_view[env.t]
             for (key, _), (seats, br) in zip(groups.items(), brains):
                 look = N and key == looks
-                rows = br.collect() if hasattr(br, "submit") else br.act(ahead if look else frame)
+                rows = br.collect()
                 for (lane, port), r in zip(seats, rows):
                     if not active[lane]:
                         continue

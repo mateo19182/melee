@@ -52,9 +52,10 @@ from pathlib import Path
 
 import numpy as np
 
-from . import common  # noqa: F401  (paths: melee_llm, melee_sim)
+from . import columns, common  # noqa: F401  (common: paths of melee_llm and melee_sim)
 from .common import LIVE, Brain, Frame
-from .run import DATA, RING, STAGES, TIMER, stage_of
+from .envs import Envs
+from .run import STAGES, TIMER, stage_of
 
 POOL = ("self:32,phillip:fox_d18_vs_yoshi_v3/FOX:8,phillip:marth_d18_vs_yoshi_v3/MARTH:8,"
         "phillip:falco_d18_vs_yoshi/FALCO:4,phillip:sheik_d18_vs_yoshi/SHEIK:4,phillip:peach_d18_vs_yoshi_v3/PEACH:4,"
@@ -129,34 +130,8 @@ def balanced(pool, names, rows, window=50):
     return [(name, lanes.get(g, n)) for g, (name, n) in enumerate(pool)]
 
 
-# ---------------------------------------------------------------- reward (Faynt eq. 6, slippi-ai's zero-sum reward)
-
 def _slots(obs):
     return {int(s["source_player"]): s for s in obs["slots"] if s["source_player"] < 2}
-
-
-def shaped(before, after, edge):
-    """u for both source players of one lane over one transition (before -> after rows)."""
-    import melee
-
-    a, b = _slots(before), _slots(after)
-    u = np.zeros(2)
-    for p, q in ((0, 1), (1, 0)):
-        pa, pb, qa = a[p], b[p], a[q]
-        lost = max(0, int(pa["stocks"]) - int(pb["stocks"]))
-        damage = 0.0 if lost else max(0.0, float(pb["percent"]) - float(pa["percent"]))
-        x, y, ox = float(pb["pos_x"]), float(pb["pos_y"]), float(qa["pos_x"])
-        grab = (int(pb["action_id"]) == melee.Action.EDGE_CATCHING.value
-                and int(pa["action_id"]) != melee.Action.EDGE_CATCHING.value
-                and not bool(qa["invulnerable"]) and (ox > -edge if x < 0 else ox < edge))
-        dx, dy = max(0.0, abs(x) - edge), max(0.0, y - 60.0, -y)
-        off = math.hypot(dx, dy) > 50
-        to = np.array([float(qa["pos_x"]) - float(pa["pos_x"]), float(qa["pos_y"]) - float(pa["pos_y"])])
-        move = np.array([x - float(pa["pos_x"]), y - float(pa["pos_y"])])
-        norm = np.linalg.norm(to)
-        approach = float(move @ to / norm) if norm > 1e-6 and not lost else 0.0
-        u[p] = -lost - 0.01 * damage - 0.02 * grab - 0.1 / 60 * off + 0.001 * approach
-    return u
 
 
 def draw_past(run, init, rng):
@@ -182,46 +157,25 @@ class Seats(Brain):
         super().__init__(seats)
         self.step = GraphStep(model, len(self.seats), 1.0, seed, name)
         self.items = items
-        self.paths = [p for p, _ in self.step.inputs]
-        self.parsers = [None] * len(self.seats)
+        self.lanes, self.ports = (np.array(x) for x in zip(*self.seats))
         self.pads = np.tile(NEUTRAL, (len(self.seats), max_delay + 1, 1))
         self.delay, self.own = 0, own
 
-    def read(self, states, fresh):
-        """Columns of this frame's inputs for every seat, and which seats start a game."""
-        from melee_llm.bots.bot_faynt import controller_of, oldest_items
-        from slippi_db.parse_libmelee import Parser
+    def read(self, frame):
+        """This frame's inputs for every seat, and which seats start a game."""
+        from .faynt import NEUTRAL
 
-        from .faynt import NEUTRAL, _column
-
-        reset = np.zeros(len(self.seats), bool)
-        games = []
-        for i, (lane, port) in enumerate(self.seats):
-            if fresh[lane] or self.parsers[i] is None:
-                self.parsers[i], reset[i] = Parser(ports=(port, 3 - port)).get_game, True
-            game = self.parsers[i](states[lane])
-            if self.own:
-                pad = controller_of(NEUTRAL if reset[i] else self.pads[i, -1])
-                game = game._replace(p0=game.p0._replace(controller=pad))
-            if self.items:
-                game = oldest_items(game, states[lane], self.items)
-            games.append(game)
-        return {p: _column(games, p) for p in self.paths}, reset
-
-    def act(self, columns, reset):
-        from .faynt import NEUTRAL, press
-
-        self.step.load_columns(columns)
-        packed = self.step.step(reset)
-        actions = packed.float().cpu().numpy()
-        labels, logp = self.step.labels.cpu().numpy(), self.step.logp.cpu().numpy()
+        reset = frame.fresh[self.lanes]
         self.pads[reset] = NEUTRAL
-        self.pads = np.concatenate([self.pads[:, 1:], actions[:, None]], axis=1)
-        for i, c in enumerate(self.pads[np.arange(len(self.seats)), -1 - np.asarray(self.delay)]):
-            press(self.controllers[i], c)
-            self.controllers[i].raw_input(self.rows[i])
-            self.controllers[i].flush()
-        return self.rows, labels, logp
+        return columns.read(frame.obs, frame.inputs, frame.has_input, self.lanes, self.ports, self.items,
+                            self.pads[:, -1] if self.own else None), reset
+
+    def collect(self):
+        """The raw rows to press, and the labels and log-probabilities of the pads chosen on the frame sent."""
+        pads, labels, logp = self.step.receive()
+        self.pads = np.concatenate([self.pads[:, 1:], pads[:, None]], axis=1)
+        now = self.pads[np.arange(len(self.seats)), -1 - np.asarray(self.delay)]
+        return columns.raw_rows(now, self.rows), labels, logp
 
 
 class Buffers:
@@ -229,7 +183,7 @@ class Buffers:
 
     def __init__(self, frames, seats):
         self.n, self.S = HIST + frames + 1, seats
-        self.cols = None
+        self.x = None  # [frames, columns.ROWS, seats]
         self.reset = np.zeros((self.n, seats), bool)
         self.valid = np.zeros((self.n, seats), bool)
         self.labels = np.zeros((self.n, seats, 2), np.int64)
@@ -237,18 +191,17 @@ class Buffers:
         self.reward = np.zeros((self.n, seats), np.float32)
         self.done = np.zeros((self.n, seats), bool)
 
-    def put(self, i, columns, reset):
-        if self.cols is None:
+    def put(self, i, inputs, reset):
+        if self.x is None:
             # frames never played (history before the first step) hold the first frame: masked, but encodable
-            self.cols = {p: np.repeat(c[None], self.n, axis=0) for p, c in columns.items()}
-        for p, c in columns.items():
-            self.cols[p][i] = c
+            self.x = np.repeat(inputs[None], self.n, axis=0)
+        self.x[i] = inputs
         self.reset[i], self.valid[i] = reset, True
 
     def roll(self):
         """Keep the last HIST decision frames as the next step's history; the bootstrap frame becomes its first."""
         frames = self.n - HIST - 1
-        for a in [*self.cols.values(), self.reset, self.valid, self.labels, self.logp, self.reward, self.done]:
+        for a in [self.x, self.reset, self.valid, self.labels, self.logp, self.reward, self.done]:
             a[:HIST + 1] = a[frames:frames + HIST + 1].copy()
 
 
@@ -262,29 +215,40 @@ class Learner:
         self.torch, self.model, self.ref, self.value, self.a = torch, model, ref, value, args
         self.opponent = torch.tensor(opponent).cuda()
         self.name = None if name is None else torch.as_tensor(name).cuda().expand(len(opponent))
-        self.opt_pi = torch.optim.Adam(model.parameters(), lr=args.lr)
+        self.opt_pi = [torch.optim.Adam(model.parameters(), lr=args.lr)]
+        if args.muon:
+            matrices, rest = split(model)
+            self.opt_pi = [torch.optim.Muon(matrices, lr=args.muon, weight_decay=0.0, momentum=0.95, nesterov=True),
+                           torch.optim.Adam(rest, lr=args.lr)]
         self.opt_v = torch.optim.Adam(value.parameters(), lr=args.lr)
+        from farm import learner as L
+
+        self.score, self.v = L.score, value
+        if args.compile:
+            self.score = L.compiled(L.score, L.native(model.policy), L.native(ref.policy))
+            self.v = L.compiled(value, L.native(value.backbone))
         self.gamma = 2 ** (-1 / (60 * args.half_life))
 
     def game(self, buf, a, b, seats=ALL):
         from .faynt import _leaves
 
-        torch = self.torch
         g = self.model.example_inputs(len(range(buf.S)[seats]), b - a, device="cuda")["game_state_t"]
+        x = self.x[a:b, :, seats]
         for path, t in _leaves(g):
-            t.copy_(torch.from_numpy(np.ascontiguousarray(np.swapaxes(buf.cols[path][a:b, seats], 0, 1))).to(t.dtype))
+            rows = x[:, columns.LAYOUT[path]]  # [frames, 1 or item slots, seats]
+            t.copy_(rows.permute(2, 0, 1) if t.dim() == 3 else rows[:, 0].T)
         return g
 
     def gpu(self, x, a, b, seats=ALL):
         return self.torch.from_numpy(np.ascontiguousarray(np.swapaxes(x[a:b, seats], 0, 1))).cuda()
 
-    def values(self, buf, end, grad=False):
+    def values(self, buf, end, grad=False, seats=ALL):
         """V for the ROLL frames ending at buffer index `end` (exclusive), reading HIST frames before them."""
         a = end - HIST - ROLL
-        g = self.game(buf, a, end)
+        g = self.game(buf, a, end, seats)
         with self.torch.set_grad_enabled(grad):
-            v = self.value(g, g.p0.controller, self.gpu(buf.reset, a, end), self.gpu(buf.valid, a, end),
-                           self.opponent)
+            v = self.v(g, self.model.codec.encode(g.p0.controller), self.gpu(buf.reset, a, end, seats), self.gpu(buf.valid, a, end, seats),
+                           self.opponent[seats])
         return v[:, HIST:]
 
     def logits(self, net, buf, snap, r, grad=False, seats=ALL):
@@ -296,7 +260,7 @@ class Learner:
         g = self.game(buf, a, b, seats)
         lab = self.gpu(buf.labels, a, b, seats)
         with self.torch.set_grad_enabled(grad):
-            out = L.score(net.policy, g, g.p0.controller, ControllerLabels(lab[..., 0], lab[..., 1]),
+            out = self.score(net.policy, g, self.model.codec.encode(g.p0.controller), ControllerLabels(lab[..., 0], lab[..., 1]),
                           self.gpu(buf.reset, a, b, seats), snap.pick(seats),
                           name=None if self.name is None else self.name[seats])
         return L.log_probs(out), lab
@@ -305,11 +269,15 @@ class Learner:
         from farm import learner as L
 
         torch, a = self.torch, self.a
+        self.x = torch.from_numpy(buf.x).cuda()
         n = len(snaps)
         m = collections.defaultdict(float)
+        size = a.value_seats or buf.S
+        batches = [slice(i, i + size) for i in range(0, buf.S, size)]
         # value and returns
-        V = [self.values(buf, HIST + (r + 1) * ROLL).detach() for r in range(n)]
-        boot = self.values(buf, buf.n)[:, -1].detach()
+        every = lambda end: torch.cat([self.values(buf, end, seats=s) for s in batches])
+        V = [every(HIST + (r + 1) * ROLL) for r in range(n)]
+        boot = every(buf.n)[:, -1]
         G, A = [], []
         for r in range(n):
             s = slice(HIST + r * ROLL, HIST + (r + 1) * ROLL)
@@ -319,11 +287,12 @@ class Learner:
             G.append(g)
             A.append(g - V[r])
         for r in range(n):
-            loss = (self.values(buf, HIST + (r + 1) * ROLL, grad=True) - G[r]).pow(2).mean()
-            self.opt_v.zero_grad()
-            loss.backward()
-            self.opt_v.step()
-            m["value_loss"] += loss.item() / n
+            for s in batches:
+                loss = (self.values(buf, HIST + (r + 1) * ROLL, grad=True, seats=s) - G[r][s]).pow(2).mean()
+                self.opt_v.zero_grad()
+                loss.backward()
+                self.opt_v.step()
+                m["value_loss"] += loss.item() / n / len(batches)
         if a.shift and delay:
             moved = L.shift(torch.cat(A, 1), self.gpu(buf.done, HIST, HIST + n * ROLL), delay)
             A = list(moved.split(ROLL, 1))
@@ -333,12 +302,18 @@ class Learner:
             m["phase"] = "value warm-up"
             return dict(m)
         # behaviour (old) and reference distributions, from the stored actor caches
+        size = -(-buf.S // a.seat_groups)
+        groups = [slice(i, i + size) for i in range(0, buf.S, size)]
+
+        def whole(net, r):
+            parts = [self.logits(net, buf, snaps[r], r, seats=s) for s in groups]
+            return {k: torch.cat([p[k] for p, _ in parts]) for k in parts[0][0]}, torch.cat([lab for _, lab in parts])
+
         old, ref, labs = [], [], []
         for r in range(n):
-            snap = snaps[r].to("cuda")
-            o, lab = self.logits(self.model, buf, snap, r)
+            o, lab = whole(self.model, r)
             old.append(o)
-            ref.append(self.logits(self.ref, buf, snap, r)[0])
+            ref.append(whole(self.ref, r)[0])
             labs.append(lab)
             s = slice(HIST + r * ROLL, HIST + (r + 1) * ROLL)
             actor = self.gpu(buf.logp, s.start, s.stop)
@@ -349,55 +324,46 @@ class Learner:
             m["phase"] = "zero-lr"
             return dict(m)
         m["phase"] = "ppo"
-        start = ({k: v.clone() for k, v in self.model.state_dict().items()}, _copy_opt(self.opt_pi))
-        size = -(-buf.S // a.seat_groups)
-        groups = [slice(i, i + size) for i in range(0, buf.S, size)]
+        start = ({k: v.clone() for k, v in self.model.state_dict().items()}, [_copy_opt(o) for o in self.opt_pi])
+        # every minibatch holds some seats of every rollout, and is worked through in chunks that fit in GPU memory
+        chunks = [[(r, s) for r in range(n) for g, s in enumerate(groups) if (r + g) % a.minibatches == j]
+                  for j in range(a.minibatches)]
         for epoch in range(a.epochs):
-            self.opt_pi.zero_grad()
-            for r in range(n):
-                snap = snaps[r].to("cuda")
-                for s in groups:  # the same gradient as all seats at once, in less GPU memory
-                    new, lab = self.logits(self.model, buf, snap, r, grad=True, seats=s)
+            for batch in chunks:
+                for o in self.opt_pi:
+                    o.zero_grad()
+                decisions = sum(len(range(buf.S)[s]) for _, s in batch)
+                for r, s in batch:
+                    new, lab = self.logits(self.model, buf, snaps[r], r, grad=True, seats=s)
                     cut = lambda d: {k: v[s] for k, v in d.items()}
                     loss, parts = L.policy_loss(new, cut(old[r]), cut(ref[r]), lab[..., 0], lab[..., 1], A[r][s],
                                                 eps=a.eps, w_pg=a.w_pg, beta=a.beta, lam_fwd=a.lam_fwd,
                                                 lam_rev=a.lam_rev)
-                    share = len(range(buf.S)[s]) / buf.S / n
-                    (loss * share).backward()
+                    (loss * (len(new["buttons"]) / decisions)).backward()
                     if epoch == a.epochs - 1:
                         for k, v in parts.items():
-                            m[k] += float(v.detach()) * share
-            self.opt_pi.step()
+                            m[k] += float(v.detach()) * len(new["buttons"]) / buf.S / n
+                for o in self.opt_pi:
+                    o.step()
         with torch.no_grad():
-            moved = sum(float(L.kl(old[r], self.logits(self.model, buf, snaps[r].to("cuda"), r)[0]).mean())
+            moved = sum(float(L.kl(old[r], whole(self.model, r)[0]).mean())
                         for r in range(0, n, 4)) / len(range(0, n, 4))
         m["kl_step"] = moved
         if moved > a.guard:
             self.model.load_state_dict(start[0])
-            self.opt_pi.load_state_dict(start[1])
+            for o, was in zip(self.opt_pi, start[1]):
+                o.load_state_dict(was)
             m["guard"] = 1
         return dict(m)
 
 
-class Opponent:
-    """A farm player as the RL loop drives it: submit a frame, then collect its rows. Remote brains overlap their work
-    with the learner's step; in-process ones (Faynt) act on submit."""
+def split(model):
+    """(the backbone's attention and feed-forward matrices, every other parameter), as our imitation training does."""
+    from own.train import MUON
 
-    def __init__(self, brain):
-        self.brain, self.rows = brain, None
-
-    def submit(self, frame):
-        if hasattr(self.brain, "submit"):
-            self.brain.submit(frame)
-        else:
-            self.rows = self.brain.act(frame).copy()
-
-    def collect(self):
-        return self.brain.collect() if hasattr(self.brain, "submit") else self.rows
-
-    def close(self):
-        if hasattr(self.brain, "close"):
-            self.brain.close()
+    named = dict(model.named_parameters())
+    matrices = [k for k in named if ".layers." in k and k.split(".")[-2] in MUON]
+    return [named[k] for k in matrices], [p for k, p in named.items() if k not in set(matrices)]
 
 
 def _copy_opt(opt):
@@ -421,6 +387,9 @@ def main():
     ap.add_argument("--frames", type=int, default=2048, help="frames per lane per RL step (a multiple of 128)")
     ap.add_argument("--steps", type=int, default=1000)
     ap.add_argument("--lr", type=float, default=1e-4)
+    ap.add_argument("--muon", type=float, default=0, help="learning rate of Muon on the backbone's attention and "
+                    "feed-forward matrices (0: Adam on everything)")
+    ap.add_argument("--minibatches", type=int, default=1, help="policy updates per epoch, each on a share of the seats")
     ap.add_argument("--w-pg", type=float, default=3.0)
     ap.add_argument("--beta", type=float, default=0.3, help="behaviour KL weight")
     ap.add_argument("--lam-fwd", type=float, default=0.003, help="KL(pi || ref) weight")
@@ -451,9 +420,13 @@ def main():
     ap.add_argument("--items", type=int, default=0, help="item limit of the model's data (our own models: 4)")
     ap.add_argument("--seat-groups", type=int, default=1,
                     help="groups the seats are split into for the policy's gradient pass (GPU memory)")
+    ap.add_argument("--compile", action="store_true", help="torch.compile the update (a slow first step, then faster)")
+    ap.add_argument("--sim-threads", type=int, default=8, help="threads the simulator's games are split over")
+    ap.add_argument("--value-seats", type=int, default=0,
+                    help="seats per update of the value network (default: all of them)")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
-    assert a.frames % ROLL == 0
+    assert a.frames % ROLL == 0 and a.minibatches < a.seat_groups + a.frames // ROLL  # none is empty
     if a.advance is not None:
         ladder = Ladder([int(x) for x in a.delay.split(",")], a.advance, a.window)
         schedule = [(0, d) for d in ladder.levels]
@@ -524,7 +497,8 @@ def main():
         state = torch.load(run / "last.pt", map_location="cuda", weights_only=False)
         model.load_state_dict(state["model"])
         value.load_state_dict(state["value"])
-        learner.opt_pi.load_state_dict(state["opt_pi"])
+        for o, was in zip(learner.opt_pi, state["opt_pi"] if isinstance(state["opt_pi"], list) else [state["opt_pi"]]):
+            o.load_state_dict(was)
         learner.opt_v.load_state_dict(state["opt_v"])
         it, frames_total = state["it"], state["frames"]
         if ladder:
@@ -544,12 +518,9 @@ def main():
         options = spec.partition(",")[2]
         return f"faynt:{draw_past(run, weights(a.init), luck)}" + (f",{options}" if options else "")
 
-    others = {spec: Opponent(brain(spec.partition(":")[0], resolve(spec), s, a.seed + it, False, True))
+    others = {spec: brain(spec.partition(":")[0], resolve(spec), s, a.seed + it, False, True)
               for spec, s in opp.items()}
     S = len(seats)
-    lane_seats = collections.defaultdict(list)
-    for i, (lane, port) in enumerate(seats):
-        lane_seats[lane].append((i, port))
     if not (run / "run.json").exists() or it == 0:
         (run / "run.json").write_text(json.dumps(dict(
             kind="rl", algo="faynt-ppo", args=vars(a), init=weights(a.init) + "/model.safetensors",
@@ -557,8 +528,7 @@ def main():
             replays=str(run / "replays"), params=sum(p.numel() for p in model.parameters()),
             started_at=time.time()), indent=1))
 
-    env = msl.EnvBatch(batch_size=lanes, length=RING, action_format="raw", data_dir=str(DATA),
-                       ucf_cardinals_1_0_enabled=True)
+    env = Envs(lanes, a.sim_threads)
     game_no = [it * lanes + lane for lane in range(lanes)]
     next_game = it * lanes + lanes
     rng = np.random.default_rng(a.seed + it)
@@ -571,17 +541,18 @@ def main():
         if me_port[lane] == 2:
             chars.reverse()
         stage = melee.Stage[stage_of(game_no[lane] + int(rng.integers(6)) * 2, STAGES)]
-        env.configure_matches([msl.MatchConfig(
+        env.configure(lane, msl.MatchConfig(
             stage=SIM_STAGE[stage], seed=(a.seed + game_no[lane]) % 2**32, max_frame=TIMER,
             ucf_cardinals_1_0_enabled=True,
-            players=tuple(msl.PlayerConfig(melee.Character[c].value, controller_port=i) for i, c in enumerate(chars)))],
-            env_ids=[lane])
+            players=tuple(msl.PlayerConfig(melee.Character[c].value, controller_port=i) for i, c in enumerate(chars))))
         return stage
 
     stage = [configure(lane) for lane in range(lanes)]
-    env.reset_all()
-    edge = {s: melee.stages.EDGE_POSITION[s] for s in set(stage) | {melee.Stage[x] for x in STAGES}}
-    inputs = np.zeros(lanes, dtype=env.raw_action_view.dtype)
+    env.reset(range(lanes))
+    edge = melee.stages.EDGE_POSITION
+    edges = np.array([edge[s] for s in stage])
+    opp_at = {spec: (np.array([lane for lane, _ in s]), np.array([port - 1 for _, port in s])) for spec, s in opp.items()}
+    inputs = np.zeros(lanes, dtype=env.input_dtype)
     has_input, fresh, active = np.zeros(lanes, bool), np.ones(lanes, bool), np.ones(lanes, bool)
     buf = Buffers(a.frames, S)
 
@@ -598,7 +569,7 @@ def main():
                   3 - me_port[lane]: agent("learner" if name == "self" else names[g], pair[lane][1])}
             pubs[lane] = MatchPublisher(ag, stage[lane], "sim", 10**6, 60000 + lane, None,
                                         meta=dict(source="training", label=f"RL {a.run}: {who} vs {names[g]}"))
-    pub_game = collections.Counter()
+    pub_game, watched = collections.Counter(), Brain([(lane, 1) for lane in pubs])
     record, last_arm = {}, 0.0  # lane -> (name, encoder, chunks)
 
     def finish_publish(lane, ob):
@@ -614,31 +585,28 @@ def main():
     stats = collections.defaultdict(lambda: collections.defaultdict(float))
     matchups = collections.defaultdict(lambda: [0.0, 0])  # opponent:mine-theirs -> won, played
     log = open(run / "rl.jsonl", "a")
-    pending = None  # (columns, reset, states) of the bootstrap frame, the next step's first frame
+    pending = None  # (inputs, reset) of the bootstrap frame, the next step's first frame
     first, again = True, False
     try:
         while it < a.steps:
             t0 = time.monotonic()
             me.delay = seat_delay if delays else ladder.delay if ladder else delay_at(schedule, it)
             snaps = []
-            ep = collections.defaultdict(float)  # reward sums per group
+            total = 0.0
             for k in range(a.frames + 1):
-                if env.t >= env.length:
-                    env.reset_cursor()
-                obs = env.current_frame
+                frame = Frame(env.obs, inputs, has_input, fresh, active)
                 if pending is not None and k == 0:
-                    columns, reset, states = pending
+                    seen, reset = pending
                 else:
-                    frame = Frame(obs, inputs, has_input, fresh, active)
-                    states = me.states(frame)
-                    columns, reset = me.read(states, fresh)
+                    seen, reset = me.read(frame)
                     if first:
                         reset[:] = True
                         first = False
-                buf.put(HIST + k, columns, reset)
+                buf.put(HIST + k, seen, reset)
                 if k == a.frames:
-                    pending = (columns, reset, states)
+                    pending = (seen, reset)
                     break
+                states = watched.states(frame)
                 for lane, p in pubs.items():
                     if fresh[lane]:
                         pub_game[lane] += 1
@@ -648,35 +616,27 @@ def main():
                     else:
                         p.frame(states[lane])
                 if k % ROLL == 0:
-                    snaps.append(L.Snapshot.take(me.step.cache).to("cpu"))
-                frame = Frame(obs, inputs, has_input, fresh, active)
+                    snaps.append(L.Snapshot.take(me.step.cache))
+                me.step.send(seen, reset)
                 for br in others.values():
                     br.submit(frame)
-                before = obs.copy()
-                raw = env.raw_action_view[env.t]
-                rows, labels, logp = me.act(columns, reset)
-                for (lane, port), r in zip(seats, rows):
-                    raw[lane]["players"][port - 1] = r
+                raw = np.zeros_like(inputs)
+                rows, labels, logp = me.collect()
+                raw["players"][me.lanes, me.ports - 1] = rows
                 for spec, br in others.items():
-                    for (lane, port), r in zip(opp[spec], br.collect()):
-                        raw[lane]["players"][port - 1] = r
+                    raw["players"][opp_at[spec]] = br.collect()
                 buf.labels[HIST + k], buf.logp[HIST + k] = labels, logp
-                t = env.t
-                env.step(active.astype(np.uint8))
+                done = env.step(raw)
                 np.copyto(inputs, raw)
                 has_input[:] = True
                 fresh[:] = False
-                after = env.current_frame
+                after = env.obs
                 for lane in record:
                     record[lane][2].append(record[lane][1].frame(after[lane], inputs[lane]))
-                done = env.terminal_view[t]["done"].astype(bool)
-                for lane in range(lanes):
-                    u = shaped(before[lane], after[lane], edge[stage[lane]])
-                    for i, port in lane_seats[lane]:
-                        R = u[port - 1] - u[2 - port]
-                        buf.reward[HIST + k, i] = R
-                        buf.done[HIST + k, i] = done[lane]
-                        ep[group[lane]] += R
+                u = columns.shaped(env.last, after, edges)
+                R = u[me.lanes, me.ports - 1] - u[me.lanes, 2 - me.ports]
+                buf.reward[HIST + k], buf.done[HIST + k] = R, done[me.lanes]
+                total += R.sum()
                 frames_total += lanes
                 if not done.any():
                     continue
@@ -705,8 +665,9 @@ def main():
                                   int(ob["frame_id"]))
                     game_no[lane], next_game = next_game, next_game + 1
                     stage[lane] = configure(lane)
+                    edges[lane] = edge[stage[lane]]
                     restart.append(lane)
-                env.reset_matches(restart)
+                env.reset(restart)
                 fresh[restart], has_input[restart] = True, False
                 if time.monotonic() - last_arm > a.replay_minutes * 60:
                     last_arm = time.monotonic()
@@ -718,7 +679,7 @@ def main():
                             enc = Encoder(stage[x], [1, 2])
                             nm = f"step{it:05d}-{pair[x][0].lower()}-vs-{names[g].strip('@')}"
                             nm += f"-{pair[x][1].lower()}" if cast else ""
-                            record[x] = (nm, enc, [enc.frame(env.current_frame[x], None)])
+                            record[x] = (nm, enc, [enc.frame(env.obs[x], None)])
             collect_s = time.monotonic() - t0
             t1 = time.monotonic()
             m = learner.update(buf, snaps, it, 0 if delays else me.delay)
@@ -729,7 +690,7 @@ def main():
             line = dict(iter=it, frames=frames_total, fps=round(a.frames * lanes / collect_s),
                         collect_s=round(collect_s, 1), update_s=round(update_s, 1), time=time.time(),
                         delay=max(delays) if delays else me.delay,
-                        reward_per_min=float(sum(ep.values()) / (seat_frames / 3600)),
+                        reward_per_min=float(total / (seat_frames / 3600)),
                         kl=m.get("kl_ref", m.get("kl_ref_now", 0.0)),
                         played={names[g]: int(s["played"]) for g, s in stats.items()},
                         won={names[g]: float(s["won"]) for g, s in stats.items()},
@@ -754,7 +715,7 @@ def main():
                 save(run, it, frames_total, model, value, learner, a.init, level=ladder.level if ladder else 0)
                 for spec in past:  # copied into the recorded step's own weights
                     old = AutoModel.from_pretrained(draw_past(run, weights(a.init), luck), trust_remote_code=True)
-                    others[spec].brain.model.load_state_dict(old.state_dict())
+                    others[spec].model.load_state_dict(old.state_dict())
                 if a.balance and it < a.steps:
                     log.flush()
                     now = balanced(pool, names, [json.loads(x) for x in (run / "rl.jsonl").read_text().splitlines()])
@@ -763,7 +724,8 @@ def main():
                         break
     finally:
         for br in others.values():
-            br.close()
+            if hasattr(br, "close"):
+                br.close()
         for p in pubs.values():
             p.close()
         env.close()
@@ -786,7 +748,7 @@ def save(run, it, frames, model, value, learner, init, level=0):
         shutil.rmtree(d)
     part.rename(d)
     tmp = run / "last.pt.tmp"
-    torch.save(dict(model=model.state_dict(), value=value.state_dict(), opt_pi=learner.opt_pi.state_dict(),
+    torch.save(dict(model=model.state_dict(), value=value.state_dict(), opt_pi=[o.state_dict() for o in learner.opt_pi],
                     opt_v=learner.opt_v.state_dict(), it=it, frames=frames, level=level), tmp)
     os.replace(tmp, run / "last.pt")
 
