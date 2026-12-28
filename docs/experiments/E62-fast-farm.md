@@ -6,7 +6,7 @@ status: running
 result:
 verdict:
 runs: rcp-adam, rcp-adam-mb4, rcp-muon
-prs: 202
+prs: 202, 203
 follows: E61, E39, E42
 ---
 
@@ -48,5 +48,22 @@ At step 200, 2 frames:
 One seed each: a small difference would not show.
 
 ## Result
+
+**Mirrors at step 200** (2 frames, wins of 48, stocks a game):
+
+| | Fox | Falco | Marth | Yoshi | Of 192 |
+|---|---|---|---|---|---|
+| `rcp-adam` against the pilot's step 200 | 29 (+0.48) | 27 (+0.29) | 28 (+0.27) | 25 (+0.02) | **109** |
+| `rcp-adam-mb4` against `rcp-adam` | 9 (-1.46) | 16 (-0.90) | 9 (-1.29) | 7 (-1.25) | **41** |
+| `rcp-muon` against `rcp-adam` | 31 (+0.62) | 30 (+0.44) | 16 (-0.71) | 22 (-0.25) | **99** |
+
+- **The new trainer learns the same,** inside the band set before. KL from the base at step 200: 0.0345 against the pilot's 0.0350.
+- **Four minibatches are clearly worse** at every character. The policy moved further from the base (KL 0.048) and its entropy fell (0.66 against 0.74).
+- **Muon ties** overall, below the bar of 115: ahead at Fox and Falco, behind at Marth, about level at Yoshi. It moved the policy twice as far from the base (KL 0.078).
+- No step undone in any run. With other jobs on the GPU a step averaged 27 to 30 s.
+
+**The Phillip exam** is still running.
+
+**Platform input for the next run.** Our imitation data has no Fountain of Dreams platform heights, so our models do not read them. `own/widen.py` adds that input to a finished model with zero weights: `own-pre2-10m-fod` plays like `own-pre2-10m` (logits equal to 1e-5 with the platforms moved) and can learn to use it in RL.
 
 ## Verdict
