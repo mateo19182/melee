@@ -272,10 +272,12 @@ class Learner:
         self.x = torch.from_numpy(buf.x).cuda()
         n = len(snaps)
         m = collections.defaultdict(float)
-        size = a.value_seats or buf.S
-        batches = [slice(i, i + size) for i in range(0, buf.S, size)]
+        size = -(-buf.S // a.seat_groups)
+        groups = [slice(i, i + size) for i in range(0, buf.S, size)]  # what fits in GPU memory at once
+        per = -(-(a.value_seats or buf.S) // size)
+        batches = [groups[i:i + per] for i in range(0, len(groups), per)]
         # value and returns
-        every = lambda end: torch.cat([self.values(buf, end, seats=s) for s in batches])
+        every = lambda end: torch.cat([self.values(buf, end, seats=s) for s in groups])
         V = [every(HIST + (r + 1) * ROLL) for r in range(n)]
         boot = every(buf.n)[:, -1]
         G, A = [], []
@@ -287,12 +289,15 @@ class Learner:
             G.append(g)
             A.append(g - V[r])
         for r in range(n):
-            for s in batches:
-                loss = (self.values(buf, HIST + (r + 1) * ROLL, grad=True, seats=s) - G[r][s]).pow(2).mean()
+            for batch in batches:
                 self.opt_v.zero_grad()
-                loss.backward()
+                seats = sum(len(G[r][s]) for s in batch)
+                for s in batch:
+                    v = self.values(buf, HIST + (r + 1) * ROLL, grad=True, seats=s)
+                    loss = (v - G[r][s]).pow(2).mean() * len(v)
+                    (loss / seats).backward()
+                    m["value_loss"] += loss.item() / n / buf.S
                 self.opt_v.step()
-                m["value_loss"] += loss.item() / n / len(batches)
         if a.shift and delay:
             moved = L.shift(torch.cat(A, 1), self.gpu(buf.done, HIST, HIST + n * ROLL), delay)
             A = list(moved.split(ROLL, 1))
@@ -302,9 +307,6 @@ class Learner:
             m["phase"] = "value warm-up"
             return dict(m)
         # behaviour (old) and reference distributions, from the stored actor caches
-        size = -(-buf.S // a.seat_groups)
-        groups = [slice(i, i + size) for i in range(0, buf.S, size)]
-
         def whole(net, r):
             parts = [self.logits(net, buf, snaps[r], r, seats=s) for s in groups]
             return {k: torch.cat([p[k] for p, _ in parts]) for k in parts[0][0]}, torch.cat([lab for _, lab in parts])
@@ -419,7 +421,7 @@ def main():
     ap.add_argument("--name", type=int, help="name code told to the learner and the reference (our own models)")
     ap.add_argument("--items", type=int, default=0, help="item limit of the model's data (our own models: 4)")
     ap.add_argument("--seat-groups", type=int, default=1,
-                    help="groups the seats are split into for the policy's gradient pass (GPU memory)")
+                    help="groups the seats are split into for the update's passes (GPU memory)")
     ap.add_argument("--compile", action="store_true", help="torch.compile the update (a slow first step, then faster)")
     ap.add_argument("--sim-threads", type=int, default=8, help="threads the simulator's games are split over")
     ap.add_argument("--value-seats", type=int, default=0,

@@ -13,7 +13,7 @@ case $cmd in
 train) run=$1; shift
     "$PY" -m farm.rl "$run" --init "$W/weights/Faynt-own-pre2-10m" --ref "$W/weights/Faynt-own-pre2-10m" \
         --characters $CAST --delays 0,1,2,3,4 --name 35 --items 4 --lr 6e-5 --critic 4x256 --critic-opponent \
-        --frames 512 --seat-groups 4 --value-seats 112 --compile --steps 200 \
+        --frames 512 --seat-groups 16 --value-seats 112 --compile --steps 200 \
         --pool "self:192,faynt:@past1,name=37,$O:24,faynt:@past2,name=37,$O:24,faynt:own-pre2-10m,name=17+27+37+47,$O:16" \
         "$@" >> $LOG/"$run".log 2>&1 ;;
 exam) # step 0 is the pilot's: the same base, games and seeds

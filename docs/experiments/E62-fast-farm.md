@@ -6,7 +6,7 @@ status: running
 result:
 verdict:
 runs: rcp-adam, rcp-adam-mb4, rcp-muon
-prs:
+prs: 202
 follows: E61, E39, E42
 ---
 
@@ -26,6 +26,8 @@ E61 works, and the next stage adds four characters. At 95 s a step it would take
 - **Models of a frame side by side** on the GPU, each on its own stream, with one upload and one download each.
 - **The simulator on 8 threads** (`farm/envs.py`; games are byte-identical to one thread's).
 - **`--compile`** for the update (3 to 6 times faster a pass, outputs equal to 5e-5 on logits of up to 66), and the actors' caches stay on the GPU (2.4 GB).
+
+In short runs a step took about 17 s with the GPU nearly to itself, and 36 s with another job using it fully. The first step also compiles, for up to three minutes when nothing is cached. With `--seat-groups 16` the trainer peaks at 7.8 GB; at 4 groups the first launch ran out of memory next to other jobs holding 15 GB.
 
 **The runs** (`train/own/recipes.sh all`), 200 steps each from `own-pre2-10m` with the pilot's settings:
 
