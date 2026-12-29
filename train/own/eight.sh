@@ -32,7 +32,7 @@ checks) # every 400 steps and at the end: the finished specialists, the checkpoi
         match $s-marth "faynt:$now,$ME/MARTH" "faynt:$C/own-marth-x1/ckpt/step-00650,$ME/MARTH"
         match $s-yoshi "faynt:$now,$ME/YOSHI" "faynt:own-rl-6-d2-s400,$ME/YOSHI"
         for c in ${CAST//,/ }; do match $s-before-$c "faynt:$now,$ME/$c" "faynt:$before,$ME/$c"; done
-        "$PY" -m farm.rl_eval $RUN --once --no-start --every $s --games 24 --delay 2 --characters $CAST --opponents "$PHILLIP" || exit 1
+        "$PY" -m farm.rl_eval $RUN --once --no-start --upto $s --every $s --games 24 --delay 2 --characters $CAST --opponents "$PHILLIP" || exit 1
         before=$now
     done ;;
 *) echo "usage: $0 train | checks"; exit 2 ;;
