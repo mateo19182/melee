@@ -36,7 +36,7 @@ The pilot (E61) learned four characters at once and passed its exam, but stayed 
 
 ## Notes
 
-- **GPU faults (2026-12-29).** From step 400 the mirrors ran next to training. The checks crashed 23 times and training once (it resumed from its last checkpoint), each with an NVIDIA Xid 31 page fault. The four match crashes after training restarted all hit addresses inside the training process's reserved range, so the GPU or its driver mixes up two processes that replay CUDA graphs at the same time. The mirrors now pause training. `results.jsonl` also holds the games of crashed attempts: count the last 48 of each pairing.
+- **GPU faults (2026-12-29).** From step 400 the checks ran next to training and crashed 23 times, and training twice (it resumes from its last checkpoint), each with an NVIDIA Xid 31 page fault at an address of the other process. Two plain `farm.run` matches side by side reproduce it: 7 faults in 170 s with each model's CUDA graph replayed on its own stream (E62's trainer), none in 95 s on the default stream. `GraphStep` replays on the default stream now. The cause below that, driver or card, is unknown. `results.jsonl` also holds the games of crashed attempts: count the last 48 of each pairing.
 
 ## Result
 

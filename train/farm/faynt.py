@@ -151,7 +151,7 @@ class GraphStep:
             constants.append(build(*args, **kwargs))
             return constants[-1]
 
-        self.stream = side = torch.cuda.Stream()  # its own, so that several models' steps overlap on the GPU
+        side = torch.cuda.Stream()  # a graph cannot be captured on the default stream
         side.wait_stream(torch.cuda.current_stream())
         with torch.cuda.stream(side):
             run()
@@ -181,12 +181,12 @@ class GraphStep:
         staged = self.staged.numpy()
         staged[:ROWS], staged[ROWS] = inputs, np.asarray(reset, dtype=bool) | self.fresh
         self.fresh = False
-        self.stream.wait_stream(torch.cuda.current_stream())  # weights may have just changed there
-        with torch.cuda.stream(self.stream):
-            self.feed.copy_(self.staged, non_blocking=True)
-            self.graph.replay()
-            self.back.copy_(self.out, non_blocking=True)
-            self.ready.record()
+        # On the default stream: replays on side streams in two processes at once end in Xid 31 page faults, each at
+        # the other process's addresses (E63).
+        self.feed.copy_(self.staged, non_blocking=True)
+        self.graph.replay()
+        self.back.copy_(self.out, non_blocking=True)
+        self.ready.record()
 
     def receive(self):
         """(pads [batch, 13]: main x/y, c x/y, shoulder, A B X Y Z L R D_UP; labels [batch, 2]; logp [batch])."""
