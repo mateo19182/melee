@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# E63: one model on eight characters, by self-play. `eight.sh train` and `eight.sh checks`, each as its own systemd unit.
+R=/home/mateo/projects/ai/melee-llm; W=$R/vendor/Faynt-Tournament; PY=$W/.venv/bin/python; C=$R/data/train/runs
+RUN=own-shared-2; LOG=/mnt/data/melee/runs; BASE=own-pre2-10m-fod
+export PYTHONPATH=. MELEE_WEB_DATA=$R/data
+cd "$(dirname "$(realpath "$0")")/.." || exit 1
+CAST=FOX,FALCO,MARTH,SHEIK,CPTFALCON,JIGGLYPUFF,PEACH,YOSHI
+O=items=4,delay=2,own=1; ME=name=37,$O
+PHILLIP=phillip:fox_d21_v6.2/FOX,phillip:falco_d21_v6.2/FALCO,phillip:marth_d21_v6.2/MARTH,phillip:super-gm/SHEIK
+match() { # DONE-MARK A B: 48 games, once
+    [ -e "$D/$1" ] || { "$PY" -m farm.run "$2" "$3" --games 48 --lanes 48 --seed 10000 --out $LOG/$RUN-mirrors && touch "$D/$1"; } || exit 1
+}
+case $1 in
+train) exec "$PY" -m farm.rl $RUN --init "$W/weights/Faynt-$BASE" --ref "$W/weights/Faynt-$BASE" \
+    --characters $CAST --delays 0,1,2,3,4 --name 35 --items 4 --lr 6e-5 --critic 4x256 --critic-opponent \
+    --frames 512 --seat-groups 16 --value-seats 112 --compile --steps 3800 \
+    --pool "self:192,faynt:@past1,name=37,$O:24,faynt:@past2,name=37,$O:24,faynt:$BASE,name=17+27+37+47,$O:16" \
+    >> $LOG/$RUN.log 2>&1 ;;
+checks) # every 400 steps and at the end: the finished specialists, the checkpoint before, then Phillip
+    D=$LOG/$RUN-checks; mkdir -p "$D"; exec >> $LOG/$RUN-checks.log 2>&1
+    before=$W/weights/Faynt-$BASE
+    for s in 400 800 1200 1600 2000 2400 2800 3200 3600 3800; do
+        now=$C/$RUN/ckpt/step-$(printf %05d $s)
+        until [ -e "$now" ]; do sleep 60; done
+        match $s-fox "faynt:$now,$ME/FOX" "faynt:own-fox-x4-s100,delay=2,own=1/FOX"
+        match $s-falco "faynt:$now,$ME/FALCO" "faynt:own-falco-x2-s700,$ME/FALCO"
+        match $s-marth "faynt:$now,$ME/MARTH" "faynt:$C/own-marth-x1/ckpt/step-00650,$ME/MARTH"
+        match $s-yoshi "faynt:$now,$ME/YOSHI" "faynt:own-rl-6-d2-s400,$ME/YOSHI"
+        for c in ${CAST//,/ }; do match $s-before-$c "faynt:$now,$ME/$c" "faynt:$before,$ME/$c"; done
+        "$PY" -m farm.rl_eval $RUN --once --every $s --games 24 --delay 2 --characters $CAST --opponents "$PHILLIP" || exit 1
+        before=$now
+    done ;;
+*) echo "usage: $0 train | checks"; exit 2 ;;
+esac
