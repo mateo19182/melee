@@ -38,6 +38,9 @@ The pilot (E61) learned four characters at once and passed its exam, but stayed 
 
 - **GPU faults (2026-12-29).** From step 400 the checks ran next to training and crashed 23 times, and training twice (it resumes from its last checkpoint), each with an NVIDIA Xid 31 page fault at an address of the other process. Two plain `farm.run` matches side by side reproduce it: 7 faults in 170 s with each model's CUDA graph replayed on its own stream (E62's trainer), none in 95 s on the default stream. `GraphStep` replays on the default stream now. The cause below that, driver or card, is unknown. `results.jsonl` also holds the games of crashed attempts: count the last 48 of each pairing.
 
+- **Muon's rate was too high (2026-12-29).** Stopped at step 1,200. The Phillip exam stood still from step 400 to 800 (Fox 65 and 60 of 96, Falco 38 and 39, Marth 28 and 37, Sheik 55 and 54, Falcon 19 and 23) and Yoshi's 23 at step 400 was half the pilot's 46. Step 800 won 218 of 384 against step 400, but only 11 of 192 against the specialists (6 before). E62 matched Muon's rate to Adam's by the size of the weight step; the policy moves 5 to 7 times as far a step (KL old to new 1.6e-4 against 2.4e-5) and twice as many samples are clipped (0.20 against 0.11).
+- **Two branches from step 1,200** (`eight.sh branches`), 200 steps each: Muon at 0.0007, which by the square of the rate should move the policy about as far as Adam did, and Adam alone at 6e-5 (starting its averages fresh). Then 48-game mirrors as all eight, against each other and against step 1,200. The winner goes on as the main run. Muon keeps its place unless Adam wins 212 or more of 384 against it.
+
 ## Result
 
 ## Verdict
