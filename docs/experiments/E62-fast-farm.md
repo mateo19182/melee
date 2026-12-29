@@ -2,9 +2,9 @@
 id: E62
 title: A faster trainer, then Muon and more updates per step
 date: 2026-12-28
-status: running
-result:
-verdict:
+status: done
+result: a step takes 17 s instead of 95 s with the GPU to itself, 27 to 30 s with it shared, and learns the same (109 of 192 against the pilot at step 200, 115 against its 130 of 384 on the Phillip exam); four minibatches lose 41-151 to the plain recipe; Muon ties, 99 of 192 and 122 of 384
+verdict: Use the new trainer with the pilot's recipe: Adam, two updates a step
 runs: rcp-adam, rcp-adam-mb4, rcp-muon
 prs: 202, 203
 follows: E61, E39, E42
@@ -62,8 +62,19 @@ One seed each: a small difference would not show.
 - **Muon ties** overall, below the bar of 115: ahead at Fox and Falco, behind at Marth, about level at Yoshi. It moved the policy twice as far from the base (KL 0.078).
 - No step undone in any run. With other jobs on the GPU a step averaged 27 to 30 s.
 
-**The Phillip exam** is still running.
+**The Phillip exam at step 200**, wins of 96 a character:
+
+| | Fox | Falco | Marth | Yoshi | Of 384 |
+|---|---|---|---|---|---|
+| Pilot | 45 | 24 | 25 | 36 | 130 |
+| `rcp-adam` | 41 | 25 | 27 | 22 | 115 |
+| `rcp-adam-mb4` | 36 | 9 | 13 | 17 | 75 |
+| `rcp-muon` | 52 | 29 | 30 | 11 | 122 |
+
+`rcp-adam` passes the bar of 100. Its Yoshi is the one character well below the pilot's, though level with it head to head.
 
 **Platform input for the next run.** Our imitation data has no Fountain of Dreams platform heights, so our models do not read them. `own/widen.py` adds that input to a finished model with zero weights: `own-pre2-10m-fod` plays like `own-pre2-10m` (logits equal to 1e-5 with the platforms moved) and can learn to use it in RL.
 
 ## Verdict
+
+The next run (E63) uses the new trainer with the recipe unchanged. More updates from the same games hurt. Muon is not worse overall but uneven across characters, at one rate and one seed; nothing here argues for switching.
