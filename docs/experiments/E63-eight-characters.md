@@ -5,7 +5,7 @@ date: 2026-12-29
 status: running
 result:
 verdict:
-runs: own-shared-2
+runs: own-shared-2, own-shared-2-muon, own-shared-2-adam
 prs:
 follows: E61, E62
 ---
@@ -40,6 +40,15 @@ The pilot (E61) learned four characters at once and passed its exam, but stayed 
 
 - **Muon's rate was too high (2026-12-29).** Stopped at step 1,200. The Phillip exam stood still from step 400 to 800 (Fox 65 and 60 of 96, Falco 38 and 39, Marth 28 and 37, Sheik 55 and 54, Falcon 19 and 23) and Yoshi's 23 at step 400 was half the pilot's 46. Step 800 won 218 of 384 against step 400, but only 11 of 192 against the specialists (6 before). E62 matched Muon's rate to Adam's by the size of the weight step; the policy moves 5 to 7 times as far a step (KL old to new 1.6e-4 against 2.4e-5) and twice as many samples are clipped (0.20 against 0.11).
 - **Two branches from step 1,200** (`eight.sh branches`), 200 steps each: Muon at 0.0007, which by the square of the rate should move the policy about as far as Adam did, and Adam alone at 6e-5 (starting its averages fresh). Then 48-game mirrors as all eight, against each other and against step 1,200. The winner goes on as the main run. Muon keeps its place unless Adam wins 212 or more of 384 against it.
+- **Adam won all eight characters** (wins of 48, stocks a game):
+
+| | Fox | Falco | Marth | Sheik | Falcon | Puff | Peach | Yoshi | All, of 384 |
+|---|---|---|---|---|---|---|---|---|---|
+| Adam against Muon 0.0007 | 42 | 38 | 41 | 38 | 39 | 33 | 38 | 36 | 305 (+1.13) |
+| Adam against step 1,200 | 42 | 46 | 44 | 45 | 44 | 41 | 47 | 44 | 353 (+1.77) |
+| Muon 0.0007 against step 1,200 | 39 | 38 | 39 | 31 | 37 | 32 | 33 | 34 | 283 (+0.95) |
+
+- **The run goes on from the Adam branch** as `own-shared-2-adam`, to step 3,800, with checks at 1,400 (its mirrors against step 1,200 are the ones above), 1,600 and every 400 after. How much of the jump is Adam and how much is the smaller step after a too large one isn't separated; only one Muon rate below 0.0017 was tried.
 
 ## Result
 
