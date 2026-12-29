@@ -28,6 +28,7 @@ def main():
     ap.add_argument("--delay", type=int, help="input delay for the learner (default: the run's final delay)")
     ap.add_argument("--characters", help="comma-separated: the learner plays the opponents as each (default: the run's)")
     ap.add_argument("--once", action="store_true", help="evaluate what exists, then stop")
+    ap.add_argument("--upto", type=int, default=10**9, help="ignore checkpoints after this step")
     ap.add_argument("--no-start", action="store_true", help="skip the starting policy")
     a = ap.parse_args()
     run = LIVE / "data/train/runs" / a.run
@@ -47,7 +48,7 @@ def main():
             done = {(r["step"], r.get("character", cast[0]), r["opponent"])
                     for r in map(json.loads, out.read_text().splitlines()) if r.get("delay", 0) == delay}
         todo = [(0, start)][a.no_start:] + [(int(d.name.split("-")[1]), str(d)) for d in sorted((run / "ckpt").glob("step-*"))
-                               if int(d.name.split("-")[1]) % a.every == 0]
+                               if int(d.name.split("-")[1]) % a.every == 0 and int(d.name.split("-")[1]) <= a.upto]
         work = [(s, p, c, o) for s, p in todo for c in cast
                 for o in re.split(r",(?=\w+:)", a.opponents) if (s, c, o) not in done]
         if not work:
