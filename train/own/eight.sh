@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # E63: one model on eight characters, by self-play. `eight.sh train` and `eight.sh checks`, each as its own systemd unit.
+# Yoshi is listed twice for training, so it is drawn twice as often as each other character.
 R=/home/mateo/projects/ai/melee-llm; W=$R/vendor/Faynt-Tournament; PY=$W/.venv/bin/python; C=$R/data/train/runs
 RUN=own-shared-2; LOG=/mnt/data/melee/runs; BASE=own-pre2-10m-fod
 export PYTHONPATH=. MELEE_WEB_DATA=$R/data
@@ -12,7 +13,7 @@ match() { # DONE-MARK A B: 48 games, once
 }
 case $1 in
 train) exec "$PY" -m farm.rl $RUN --init "$W/weights/Faynt-$BASE" --ref "$W/weights/Faynt-$BASE" \
-    --characters $CAST --delays 0,1,2,3,4 --name 35 --items 4 --lr 6e-5 --critic 4x256 --critic-opponent \
+    --characters $CAST,YOSHI --delays 0,1,2,3,4 --name 35 --items 4 --lr 6e-5 --muon 0.0017 --critic 4x256 --critic-opponent \
     --frames 512 --seat-groups 16 --value-seats 112 --compile --steps 3800 \
     --pool "self:192,faynt:@past1,name=37,$O:24,faynt:@past2,name=37,$O:24,faynt:$BASE,name=17+27+37+47,$O:16" \
     >> $LOG/$RUN.log 2>&1 ;;
