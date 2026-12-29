@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # E63: one model on eight characters, by self-play. `eight.sh train` and `eight.sh checks`, each as its own systemd unit.
-# `eight.sh branches`: from step 1,200, 200 steps with a lower Muon rate and 200 with Adam alone, then matches.
+# The run began as own-shared-2 (`start`, Muon) to step 1,200. `branches`: 200 steps from there with a lower Muon rate and
+# 200 with Adam alone, then matches. Adam won, and `train` takes its branch on.
 # Yoshi is listed twice for training, so it is drawn twice as often as each other character.
 R=/home/mateo/projects/ai/melee-llm; W=$R/vendor/Faynt-Tournament; PY=$W/.venv/bin/python; C=$R/data/train/runs
-RUN=own-shared-2; LOG=/mnt/data/melee/runs; BASE=own-pre2-10m-fod
+RUN=own-shared-2-adam; LOG=/mnt/data/melee/runs; BASE=own-pre2-10m-fod
 export PYTHONPATH=. MELEE_WEB_DATA=$R/data
 cd "$(dirname "$(realpath "$0")")/.." || exit 1
 CAST=FOX,FALCO,MARTH,SHEIK,CPTFALCON,JIGGLYPUFF,PEACH,YOSHI
@@ -23,8 +24,10 @@ learn() { # RUN STEPS [farm.rl arguments]
         "${@:3}" >> $LOG/$1.log 2>&1
 }
 case $1 in
-train) learn $RUN 3800 --muon 0.0017 ;;
+start) learn own-shared-2 3800 --muon 0.0017 ;;
+train) learn $RUN 3800 ;;
 branches)
+    RUN=own-shared-2
     D=$LOG/$RUN-branches; mkdir -p "$D"; exec >> $D.log 2>&1
     for b in "muon --muon 0.0007" "adam"; do
         set -- $b; new=$C/$RUN-$1
@@ -41,8 +44,8 @@ branches)
 checks) # every 400 steps and at the end: the finished specialists, the checkpoint before, then Phillip
     D=$LOG/$RUN-checks; mkdir -p "$D"; exec >> $LOG/$RUN-checks.log 2>&1
     trap "train CONT" EXIT; trap "exit 1" TERM INT; train CONT
-    before=$W/weights/Faynt-$BASE
-    for s in 400 800 1200 1600 2000 2400 2800 3200 3600 3800; do
+    before=$C/$RUN/ckpt/step-01200
+    for s in 1400 1600 2000 2400 2800 3200 3600 3800; do
         now=$C/$RUN/ckpt/step-$(printf %05d $s)
         until [ -e "$now" ]; do sleep 60; done
         match $s-fox "faynt:$now,$ME/FOX" "faynt:own-fox-x4-s100,delay=2,own=1/FOX"
@@ -53,5 +56,5 @@ checks) # every 400 steps and at the end: the finished specialists, the checkpoi
         "$PY" -m farm.rl_eval $RUN --once --no-start --upto $s --every $s --games 24 --delay 2 --characters $CAST --opponents "$PHILLIP" || exit 1
         before=$now
     done ;;
-*) echo "usage: $0 train | checks | branches"; exit 2 ;;
+*) echo "usage: $0 start | train | checks | branches"; exit 2 ;;
 esac
