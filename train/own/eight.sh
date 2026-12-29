@@ -8,8 +8,7 @@ cd "$(dirname "$(realpath "$0")")/.." || exit 1
 CAST=FOX,FALCO,MARTH,SHEIK,CPTFALCON,JIGGLYPUFF,PEACH,YOSHI
 O=items=4,delay=2,own=1; ME=name=37,$O
 PHILLIP=phillip:fox_d21_v6.2/FOX,phillip:falco_d21_v6.2/FALCO,phillip:marth_d21_v6.2/MARTH,phillip:super-gm/SHEIK
-# Two processes replaying CUDA graphs at once crash each other (GPU faults at the other's addresses): training is
-# paused during these matches.
+# Training is paused during these matches: both are fast enough to fill the GPU.
 train() { systemctl --user kill -s "$1" $RUN 2>/dev/null || true; }
 match() { # DONE-MARK A B: 48 games, once
     [ -e "$D/$1" ] || { train STOP; "$PY" -m farm.run "$2" "$3" --games 48 --lanes 48 --seed 10000 --out $LOG/$RUN-mirrors && touch "$D/$1"; } || exit 1
