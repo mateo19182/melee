@@ -8,8 +8,12 @@ cd "$(dirname "$(realpath "$0")")/.." || exit 1
 CAST=FOX,FALCO,MARTH,SHEIK,CPTFALCON,JIGGLYPUFF,PEACH,YOSHI
 O=items=4,delay=2,own=1; ME=name=37,$O
 PHILLIP=phillip:fox_d21_v6.2/FOX,phillip:falco_d21_v6.2/FALCO,phillip:marth_d21_v6.2/MARTH,phillip:super-gm/SHEIK
+# Two processes replaying CUDA graphs at once crash each other (GPU faults at the other's addresses): training is
+# paused during these matches.
+train() { systemctl --user kill -s "$1" $RUN 2>/dev/null || true; }
 match() { # DONE-MARK A B: 48 games, once
-    [ -e "$D/$1" ] || { "$PY" -m farm.run "$2" "$3" --games 48 --lanes 48 --seed 10000 --out $LOG/$RUN-mirrors && touch "$D/$1"; } || exit 1
+    [ -e "$D/$1" ] || { train STOP; "$PY" -m farm.run "$2" "$3" --games 48 --lanes 48 --seed 10000 --out $LOG/$RUN-mirrors && touch "$D/$1"; } || exit 1
+    train CONT
 }
 case $1 in
 train) exec "$PY" -m farm.rl $RUN --init "$W/weights/Faynt-$BASE" --ref "$W/weights/Faynt-$BASE" \
@@ -19,6 +23,7 @@ train) exec "$PY" -m farm.rl $RUN --init "$W/weights/Faynt-$BASE" --ref "$W/weig
     >> $LOG/$RUN.log 2>&1 ;;
 checks) # every 400 steps and at the end: the finished specialists, the checkpoint before, then Phillip
     D=$LOG/$RUN-checks; mkdir -p "$D"; exec >> $LOG/$RUN-checks.log 2>&1
+    trap "train CONT" EXIT; trap "exit 1" TERM INT; train CONT
     before=$W/weights/Faynt-$BASE
     for s in 400 800 1200 1600 2000 2400 2800 3200 3600 3800; do
         now=$C/$RUN/ckpt/step-$(printf %05d $s)
@@ -28,7 +33,7 @@ checks) # every 400 steps and at the end: the finished specialists, the checkpoi
         match $s-marth "faynt:$now,$ME/MARTH" "faynt:$C/own-marth-x1/ckpt/step-00650,$ME/MARTH"
         match $s-yoshi "faynt:$now,$ME/YOSHI" "faynt:own-rl-6-d2-s400,$ME/YOSHI"
         for c in ${CAST//,/ }; do match $s-before-$c "faynt:$now,$ME/$c" "faynt:$before,$ME/$c"; done
-        "$PY" -m farm.rl_eval $RUN --once --every $s --games 24 --delay 2 --characters $CAST --opponents "$PHILLIP" || exit 1
+        "$PY" -m farm.rl_eval $RUN --once --no-start --every $s --games 24 --delay 2 --characters $CAST --opponents "$PHILLIP" || exit 1
         before=$now
     done ;;
 *) echo "usage: $0 train | checks"; exit 2 ;;

@@ -34,6 +34,10 @@ The pilot (E61) learned four characters at once and passed its exam, but stayed 
 
 **Stop and rethink** if two checks in a row show no progress: neither more specialist wins in total nor 212 or more of 384 (55%) against the check before.
 
+## Notes
+
+- **GPU faults (2026-12-29).** From step 400 the mirrors ran next to training. The checks crashed 23 times and training once (it resumed from its last checkpoint), each with an NVIDIA Xid 31 page fault. The four match crashes after training restarted all hit addresses inside the training process's reserved range, so the GPU or its driver mixes up two processes that replay CUDA graphs at the same time. The mirrors now pause training. `results.jsonl` also holds the games of crashed attempts: count the last 48 of each pairing.
+
 ## Result
 
 ## Verdict
