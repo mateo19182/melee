@@ -1,7 +1,7 @@
 """farm.rl's opponents: lanes balanced towards even ones, past selves, pool parsing."""
 import numpy as np
 
-from farm.rl import balanced, draw_past, parse_pool
+from farm.rl import balanced, draw_past, parse_pool, restore
 
 POOL = [("self", 8), ("faynt:easy/YOSHI", 20), ("faynt:even/YOSHI", 10), ("faynt:hard/YOSHI", 10), ("faynt:new/FOX", 1)]
 NAMES = ["self", "easy", "even", "hard", "new"]
@@ -32,3 +32,21 @@ def test_pool_keeps_player_options():
     pool = "self:48,faynt:@past1,name=37,items=4,delay=2,own=1:8,faynt:base,name=17+27,own=1:2"
     assert parse_pool(pool) == [("self", 48), ("faynt:@past1,name=37,items=4,delay=2,own=1", 8),
                                 ("faynt:base,name=17+27,own=1", 2)]
+
+
+def test_restore_keeps_the_new_rate():
+    import torch
+
+    def adam(lr):
+        p = torch.nn.Parameter(torch.ones(2))
+        p.grad = torch.ones(2)
+        o = torch.optim.Adam([p], lr=lr)
+        o.step()
+        return o, p
+
+    (old, _), (new, p) = adam(0.1), adam(0.01)
+    old.step()
+    restore([new], [old.state_dict()])
+    assert new.param_groups[0]["lr"] == 0.01 and new.state[p]["step"] == 2
+    restore([new], [old.state_dict()] * 2)
+    assert new.state[p]["step"] == 2

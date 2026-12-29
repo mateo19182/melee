@@ -368,6 +368,18 @@ def split(model):
     return [named[k] for k in matrices], [p for k, p in named.items() if k not in set(matrices)]
 
 
+def restore(opts, saved):
+    """Load the optimizers' state, keeping the learning rates given now; with other optimizers than before, start fresh."""
+    if len(opts) != len(saved):
+        print("other optimizers than in the checkpoint: starting them fresh", flush=True)
+        return
+    for o, was in zip(opts, saved):
+        rates = [g["lr"] for g in o.param_groups]
+        o.load_state_dict(was)
+        for g, lr in zip(o.param_groups, rates):
+            g["lr"] = lr
+
+
 def _copy_opt(opt):
     import copy
 
@@ -499,9 +511,8 @@ def main():
         state = torch.load(run / "last.pt", map_location="cuda", weights_only=False)
         model.load_state_dict(state["model"])
         value.load_state_dict(state["value"])
-        for o, was in zip(learner.opt_pi, state["opt_pi"] if isinstance(state["opt_pi"], list) else [state["opt_pi"]]):
-            o.load_state_dict(was)
-        learner.opt_v.load_state_dict(state["opt_v"])
+        restore(learner.opt_pi, state["opt_pi"] if isinstance(state["opt_pi"], list) else [state["opt_pi"]])
+        restore([learner.opt_v], [state["opt_v"]])
         it, frames_total = state["it"], state["frames"]
         if ladder:
             ladder.level = state.get("level", 0)
