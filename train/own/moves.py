@@ -1,4 +1,5 @@
-"""How the first player of farm games wins: its damage and KOs by move, and its record by stage.
+"""How farm games are won: each player's moves (uses a minute, share that hit), damage and KOs by move, the percent it
+loses stocks at, and the first player's record by stage.
 
     PYTHONPATH=. <Faynt venv>/python -m own.moves FOLDER...      folders of `farm.run --out FOLDER --slp`
 
@@ -24,25 +25,48 @@ def move(action, fox):
     return next((n for (lo, hi), n in table.items() if lo <= action <= hi), "other")
 
 
+def tally(f, fox):
+    """What p0 does to p1 in one game's frames."""
+    (used, hit, damage, kos), at = (collections.Counter() for _ in range(4)), []
+    act, percent, victim = f["p0"]["action"], f["p1"]["percent"].astype(int), f["p1"]["action"]
+    last, when, landed = "none", -10**9, False
+    for i in range(1, len(f)):
+        now = move(act[i], fox)
+        if act[i] != act[i - 1]:
+            used[now] += 1
+            landed = False
+        if percent[i] > percent[i - 1]:
+            last, when = now, i
+            damage[now] += percent[i] - percent[i - 1]
+            hit[now] += not landed
+            landed = True
+        if victim[i] <= 10 < victim[i - 1]:
+            kos[last if i - when < 600 else "no hit in 10 s"] += 1
+            at.append(percent[max(0, i - 2)])
+    return used, hit, damage, kos, at
+
+
 def main():
     for folder in map(Path, sys.argv[1:]):
-        rows = {r["seed"]: r for r in map(json.loads, open(folder / "results.jsonl"))}
-        damage, kos, record = collections.Counter(), collections.Counter(), collections.defaultdict(lambda: [0, 0])
+        rows = [json.loads(x) for x in open(folder / "results.jsonl")]
+        rows = {r["seed"] - min(x["seed"] for x in rows): r for r in rows}  # games are numbered from farm.run's --seed
+        sides = [[collections.Counter() for _ in range(4)] + [[]] for _ in range(2)]
+        record, minutes, names = collections.defaultdict(lambda: [0, 0]), 0, None
         for path in folder.glob("game*.slp"):
             r = rows[int(path.stem[4:])]
-            f, _ = slp.side(path, r["a_port"] - 1)
+            names = r["a_char"], r["b_char"]
             record[r["stage"]][int(r["score"] < 1)] += 1
-            percent, action, last = f["p1"]["percent"].astype(int), f["p1"]["action"], "none"
-            for i in range(1, len(f)):
-                if percent[i] > percent[i - 1]:
-                    last = move(f["p0"]["action"][i], r["a_char"] == "FOX")
-                    damage[last] += percent[i] - percent[i - 1]
-                if action[i] <= 10 < action[i - 1]:
-                    kos[last] += 1
-        total = sum(damage.values())
-        print(f"{folder.name}: damage", ", ".join(f"{k} {v / total:.0%}" for k, v in damage.most_common(6)),
-              "| KOs", ", ".join(f"{k} {v}" for k, v in kos.most_common(5)),
-              "|", ", ".join(f"{k} {a}-{b}" for k, (a, b) in record.items()))
+            minutes += r["frames"] / 3600
+            for k, port in enumerate((r["a_port"] - 1, 2 - r["a_port"])):
+                for total, one in zip(sides[k], tally(slp.side(path, port)[0], names[k] == "FOX")):
+                    total += one
+        for k, (used, hit, damage, kos, at) in enumerate(sides):
+            total = sum(damage.values())
+            print(f"{folder.name}, player {k + 1} ({names[k]}): {total / minutes:.0f}% a minute; {len(at)} KOs, median at "
+                  f"{sorted(at)[len(at) // 2] if at else 0}%; KOs by", ", ".join(f"{m} {v}" for m, v in kos.most_common(7)))
+            for m, v in damage.most_common(9):
+                print(f"    {m}: {v / total:.0%} of the damage, {used[m] / minutes:.1f} a minute, {hit[m] / used[m]:.0%} hit")
+        print("  player 1 by stage:", ", ".join(f"{s} {a}-{b}" for s, (a, b) in record.items()))
 
 
 if __name__ == "__main__":
