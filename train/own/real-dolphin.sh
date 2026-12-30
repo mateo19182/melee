@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# E65: the ladder's next three bots in Dolphin at 2 frames, 12 games against each opponent. A finished bot leaves a mark.
+cd "$(dirname "$(realpath "$0")")/.." || exit 1
+LOG=/mnt/data/melee/runs; O=own=1,name=37,delay=2,items=4
+play() { # NAME PLAYER OPPONENTS
+    [ -e "$LOG/real-$1-dolphin.done" ] || { DISPLAY=:99 uv run python -m meleebot.league play "$2" --opponents "$3" --games 12 --parallel 4 \
+        > "$LOG/real-$1-dolphin.log" 2>&1 && touch "$LOG/real-$1-dolphin.done"; } || exit 1
+}
+play yoshi "faynt:own-rl-7-d2-s400,$O/YOSHI" phillip-fox-vs-yoshi,phillip-master-fox,phillip-marth-vs-yoshi,hal-amsa-yoshi,faynt-10m-fox
+for c in FOX FALCO; do
+    play ${c,,} "faynt:own-shared-2-s3800,$O/$c" phillip-fox-v6.2,phillip-falco-v6.2,phillip-marth-v6.2,hal-master-fox
+done
