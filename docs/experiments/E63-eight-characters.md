@@ -65,7 +65,7 @@ The pilot (E61) learned four characters at once and passed its exam, but stayed 
 | 3,600 | 40 (+1.65) | 44 (+1.81) | 33 (+0.81) | 0 (-2.50) | 243 |
 | 3,800 | 43 (+1.48) | 44 (+2.10) | 36 (+1.06) | 1 (-2.38) | 219 (200 steps) |
 
-**The Phillip exam** filled up: 1,400 to 3,600 went 610, 686, 706, 721, 747, 748 (step 3,200) and 741 of 768. Step 3,800's is still running.
+**The Phillip exam** filled up: 1,400 to 3,600 went 610, 686, 706, 721, 747, 748 (step 3,200) and 741 of 768. Step 3,800: 743 (Fox 96, Falco 96, Sheik 95, Yoshi 95, Marth 94, Puff 90, Falcon 90, Peach 87 of 96).
 
 **Cross-matches of step 3,800,** 48 games at 2 frames (seeds from 20,000):
 

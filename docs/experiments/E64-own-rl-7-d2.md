@@ -2,9 +2,9 @@
 id: E64
 title: The ladder Yoshi trains against the shared model's characters
 date: 2026-12-30
-status: running
-result:
-verdict:
+status: done
+result: step 400 wins 115 of 144 against the ladder Yoshi it started from, and is level with the shared Jigglypuff (2 of 48 at the start)
+verdict: Our best Yoshi in the farm; not yet played in Dolphin or on the ladder
 runs: own-rl-7-d2
 prs:
 follows: E58, E63
@@ -37,4 +37,20 @@ If it works, the shared model gets it as an opponent and teacher, so that one mo
 
 ## Result
 
+Wins of 48 at 2 frames (stocks a game):
+
+| Step | Ladder Yoshi | Shared Fox | Shared Falco | Shared Marth | Shared Sheik | Shared Falcon | Shared Puff | Shared Peach | Shared Yoshi | `own-fox-x4` | Phillip's Marth |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 27 (+0.12) | 32 (+0.38) | 21 (-0.27) | 34 (+0.77) | 23 (-0.06) | 29 (+0.40) | 2 (-2.29) | 17 (-0.50) | 48 (+2.65) | 47 (+2.52) | 47 (+3.38) |
+| 100 | 26 (+0.17) | 31 (+0.50) | 35 (+0.81) | 38 (+1.25) | 39 (+0.96) | 35 (+1.10) | 3 (-1.96) | 21 (-0.29) | 47 (+2.38) | 48 (+2.31) | 47 (+3.19) |
+| 200 | 27 (+0.27) | 39 (+1.25) | 32 (+0.60) | 48 (+2.40) | 44 (+1.62) | 43 (+1.33) | 12 (-1.21) | 34 (+0.77) | 48 (+2.25) | 45 (+2.06) | 48 (+3.44) |
+| 300 | 33 (+0.65) | 44 (+1.48) | 37 (+1.04) | 48 (+2.29) | 44 (+1.56) | 43 (+1.69) | 13 (-0.85) | 39 (+1.12) | 46 (+1.98) | 46 (+2.06) | 48 (+3.42) |
+| 400 | 41 (+1.21) | 36 (+1.10) | 44 (+1.40) | 47 (+2.23) | 48 (+2.25) | 46 (+1.92) | 22 (-0.19) | 41 (+1.21) | 47 (+2.31) | 43 (+1.92) | 48 (+3.38) |
+
+**Step 400 on fresh seeds** (from 30,000), 96 games each: the ladder Yoshi 74 (+0.92), the shared Jigglypuff 50 (+0.05), `own-falco-x2` step 700 86 (+1.64).
+
+As in E58, it gained on the other characters first and on its own start only from step 300.
+
 ## Verdict
+
+Works: 41 of 48 and then 74 of 96 against the ladder Yoshi, and level or ahead against every opponent. By the letter it misses one goal at step 400, 22 of 48 against the shared Jigglypuff where 24 was asked; the fresh games put it level. Nothing had levelled off at step 400. The opponents are nearly all ours, so it says little about other people's bots or humans.
