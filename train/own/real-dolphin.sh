@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# E65: the ladder's next three bots in Dolphin at 2 frames, 12 games against each opponent. A finished bot leaves a mark.
+# E65: the ladder's next three bots in Dolphin at 2 frames, 12 games against each opponent, on one thread as there. A finished bot leaves a mark.
 cd "$(dirname "$(realpath "$0")")/.." || exit 1
-LOG=/mnt/data/melee/runs; O=own=1,name=37,delay=2,items=4
+LOG=/mnt/data/melee/runs; O=own=1,name=37,delay=2,items=4,threads=1
 play() { # NAME PLAYER OPPONENTS
     [ -e "$LOG/real-$1-dolphin.done" ] || { DISPLAY=:99 uv run python -m meleebot.league play "$2" --opponents "$3" --games 12 --parallel 4 \
         > "$LOG/real-$1-dolphin.log" 2>&1 && touch "$LOG/real-$1-dolphin.done"; } || exit 1
