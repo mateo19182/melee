@@ -31,7 +31,8 @@ winner) and --items 4, for the learner and the reference alike.
 --balance treats the pool's lanes as a first split: at each checkpoint they are dealt again by recent win rates
 (`balanced`), and training restarts itself from that checkpoint if the split changed enough. Self keeps its lanes.
 
---characters A,B,... trains one model on all of them: every game draws the learner's character and its opponent's.
+--characters A,B,... trains one model on all of them: every game draws the learner's character and its opponent's
+(an opponent given as NAME/CHARACTER keeps its own).
 --delays 0,1,... deals an input delay to each learner seat, told to it by its name code (--name is the code at no
 delay). A pool player `faynt:@past1,OPTIONS` is one of the run's own earlier checkpoints, drawn again at every save
 (`@past2`: a second one).
@@ -208,8 +209,9 @@ class Buffers:
 # ---------------------------------------------------------------- update
 
 class Learner:
-    def __init__(self, model, ref, value, args, opponent, name=None):
-        """`opponent`: each seat's pool group, for a value network that is told it; `name`: each seat's name code."""
+    def __init__(self, model, ref, value, args, opponent, name=None, teacher=None, taught=None):
+        """`opponent`: each seat's pool group, for a value network that is told it; `name`: each seat's name code;
+        `teacher`: a model to imitate on the `taught` seats (one bool each) while they play --teach's character."""
         import torch
 
         self.torch, self.model, self.ref, self.value, self.a = torch, model, ref, value, args
@@ -228,12 +230,18 @@ class Learner:
             self.score = L.compiled(L.score, L.native(model.policy), L.native(ref.policy))
             self.v = L.compiled(value, L.native(value.backbone))
         self.gamma = 2 ** (-1 / (60 * args.half_life))
+        self.teacher = teacher
+        if teacher is not None:
+            import melee
+
+            self.taught, self.pupil = torch.as_tensor(taught).cuda(), melee.Character[args.teach.rpartition("/")[2]].value
+            self.teach = L.compiled(L.score, L.native(teacher.policy)) if args.compile else L.score
 
     def game(self, buf, a, b, seats=ALL):
         from .faynt import _leaves
 
-        g = self.model.example_inputs(len(range(buf.S)[seats]), b - a, device="cuda")["game_state_t"]
         x = self.x[a:b, :, seats]
+        g = self.model.example_inputs(x.shape[-1], b - a, device="cuda")["game_state_t"]
         for path, t in _leaves(g):
             rows = x[:, columns.LAYOUT[path]]  # [frames, 1 or item slots, seats]
             t.copy_(rows.permute(2, 0, 1) if t.dim() == 3 else rows[:, 0].T)
@@ -264,6 +272,31 @@ class Learner:
                           self.gpu(buf.reset, a, b, seats), snap.pick(seats),
                           name=None if self.name is None else self.name[seats])
         return L.log_probs(out), lab
+
+    def lesson(self, buf, r, like, size):
+        """(the teacher's log-probabilities for rollout r, shaped as `like`; which frames count). The actor's cache is
+        the learner's, so the teacher reads the HIST frames before the rollout instead."""
+        from farm import learner as L
+
+        torch, a, b = self.torch, r * ROLL, HIST + (r + 1) * ROLL
+        playing = self.x[a + HIST:b, columns.LAYOUT[("p0", "character")]][:, 0].T == self.pupil
+        on = playing & self.taught[:, None] & self.gpu(buf.valid, a + HIST, b)
+        out = {k: torch.zeros_like(v) for k, v in like.items()}
+        rows = on.any(1).nonzero()[:, 0]
+        for i in range(0, len(rows), size):
+            mine = rows[i:i + size]
+            seats = torch.cat([mine, mine[:1].expand(size - len(mine))])  # one shape, for the compiler
+            at = seats.cpu().numpy()
+            g, lab = self.game(buf, a, b, seats), self.gpu(buf.labels, a, b, at)
+            with torch.no_grad():
+                p = L.log_probs(self.teach(
+                    self.teacher.policy, g, self.model.codec.encode(g.p0.controller),
+                    L.native(self.teacher.policy).ControllerLabels(lab[..., 0], lab[..., 1]),
+                    self.gpu(buf.reset, a, b, at), L.Snapshot.empty(self.teacher, size), self.gpu(buf.valid, a, b, at),
+                    name=self.name[seats]))
+            for k in out:
+                out[k][mine] = p[k][:len(mine), HIST:].to(out[k].dtype)
+        return out, on
 
     def update(self, buf, snaps, it, delay=0):
         from farm import learner as L
@@ -326,6 +359,12 @@ class Learner:
             m["phase"] = "zero-lr"
             return dict(m)
         m["phase"] = "ppo"
+        teach = a.teach_weight * max(0.0, 1 - it / a.teach_fade) if self.teacher is not None else 0.0
+        if teach:
+            lessons = [self.lesson(buf, r, old[r], size) for r in range(n)]
+            m["teach_weight"], m["taught"] = teach, sum(float(on.float().mean()) for _, on in lessons) / n
+            m["kl_teacher"] = (sum(float((L.kl(p, old[r]) * on).sum()) for r, (p, on) in enumerate(lessons))
+                               / max(1, sum(int(on.sum()) for _, on in lessons)))
         start = ({k: v.clone() for k, v in self.model.state_dict().items()}, [_copy_opt(o) for o in self.opt_pi])
         # every minibatch holds some seats of every rollout, and is worked through in chunks that fit in GPU memory
         chunks = [[(r, s) for r in range(n) for g, s in enumerate(groups) if (r + g) % a.minibatches == j]
@@ -341,6 +380,9 @@ class Learner:
                     loss, parts = L.policy_loss(new, cut(old[r]), cut(ref[r]), lab[..., 0], lab[..., 1], A[r][s],
                                                 eps=a.eps, w_pg=a.w_pg, beta=a.beta, lam_fwd=a.lam_fwd,
                                                 lam_rev=a.lam_rev)
+                    if teach:
+                        p, on = lessons[r]
+                        loss = loss + teach * (L.kl(cut(p), new) * on[s]).mean()
                     (loss * (len(new["buttons"]) / decisions)).backward()
                     if epoch == a.epochs - 1:
                         for k, v in parts.items():
@@ -401,6 +443,10 @@ def main():
     ap.add_argument("--frames", type=int, default=2048, help="frames per lane per RL step (a multiple of 128)")
     ap.add_argument("--steps", type=int, default=1000)
     ap.add_argument("--lr", type=float, default=1e-4)
+    ap.add_argument("--teach", metavar="WEIGHTS/CHARACTER", help="imitate this model while playing CHARACTER")
+    ap.add_argument("--teach-delay", type=int, default=2, help="on the seats at this input delay, the teacher's own")
+    ap.add_argument("--teach-weight", type=float, default=0.03, help="KL(teacher || pi) weight at step 0")
+    ap.add_argument("--teach-fade", type=int, default=1000, help="step at which that weight reaches 0")
     ap.add_argument("--muon", type=float, default=0, help="learning rate of Muon on the backbone's attention and "
                     "feed-forward matrices (0: Adam on everything)")
     ap.add_argument("--minibatches", type=int, default=1, help="policy updates per epoch, each on a share of the seats")
@@ -505,7 +551,13 @@ def main():
     value = L.Value(model, layers, width, len(pool) if a.critic_opponent else 0).cuda()
     seat_delay = np.resize(delays, len(seats)) if delays else None
     seat_name = a.name + seat_delay if delays else a.name
-    learner = Learner(model, ref, value, a, [group[lane] for lane, _ in seats], seat_name)
+    teacher = taught = None
+    if a.teach:
+        assert delays and a.name is not None, "--teach needs --delays and --name"
+        teacher = AutoModel.from_pretrained(weights(a.teach.rpartition("/")[0]), trust_remote_code=True).eval().cuda()
+        teacher.requires_grad_(False)
+        taught = seat_delay == a.teach_delay
+    learner = Learner(model, ref, value, a, [group[lane] for lane, _ in seats], seat_name, teacher, taught)
     it, frames_total = 0, 0
     if (run / "last.pt").exists():
         state = torch.load(run / "last.pt", map_location="cuda", weights_only=False)
@@ -550,6 +602,8 @@ def main():
 
     def configure(lane):
         chars = [str(c) for c in rng.choice(cast, 2)] if cast else [a.character, opp_char[group[lane]]]
+        if "/" in pool[group[lane]][0]:
+            chars[1] = opp_char[group[lane]]
         pair[lane] = tuple(chars)
         if me_port[lane] == 2:
             chars.reverse()

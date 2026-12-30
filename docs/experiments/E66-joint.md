@@ -1,0 +1,38 @@
+---
+id: E66
+title: The shared model learns on, with the new Yoshi as teacher and opponent
+date: 2026-12-30
+status: running
+result:
+verdict:
+runs: own-shared-3-none, own-shared-3-light, own-shared-3-strong
+prs:
+follows: E63, E64
+---
+
+## Question
+
+[E63](E63-eight-characters.md)'s shared model is strong with seven characters, but its Yoshi loses every game to [E64](E64-own-rl-7-d2.md)'s. **Can one model hold that Yoshi too, while the other seven keep improving against it?**
+
+## Setup
+
+`train/own/joint.sh`: `own-shared-3-ARM`, from the shared model's step 3,800 (also the reference), with E63's trainer and Adam at 6e-5.
+
+- **Teacher** (`farm.rl --teach`, new): on frames where the learner plays Yoshi at 2 frames of delay, the teacher's own, the loss adds KL(teacher || learner), averaged over all frames. Its weight falls to 0 at step 1,200, so that Yoshi can go past the teacher. The teacher reads the 128 frames before each rollout instead of a cache; with the learner's own start as teacher that costs a KL of 0.003 at most.
+- **Opponents,** 256 lanes: itself 176, two of its past selves 24 each, E64's Yoshi 24, the imitation base 8. Every game draws the learner's character, Yoshi twice as often.
+- **Delays:** 0 to 4 as before, but 3 seats in 7 play at 2 frames, the ladder's delay (1 in 5 before).
+
+**The pilot** (`joint.sh pilot`): 100 steps each without a teacher, at weight 0.03 (light) and at 0.1 (strong).
+
+## Judged by
+
+48-game mirrors at 2 frames.
+
+- **Pilot:** the arm whose Yoshi does best against E64's (stocks a game) goes on, if its other seven characters win 168 or more of 336 against the start. Without that, or if no teacher does as well, the arm without one goes on.
+- **Then every 400 steps to 2,400** (`joint.sh checks`): all eight against E64's Yoshi, and against the check before. At the end also against the start.
+- **Works** if at the end its Yoshi wins 20 or more of 48 against E64's, and the other seven win 200 or more of 336 against the start.
+- **Stop and rethink** if two checks in a row win fewer than 212 of 384 against the check before.
+
+## Result
+
+## Verdict
