@@ -92,4 +92,5 @@ Loss is validation loss, summed over the four controller heads. "vs CPU 9" is wi
 | [E63](E63-eight-characters.md) | 12-29 | done | One model for eight characters | step 3,800 wins 43, 44 and 36 of 48 against our finished Fox, Falco and Marth, and 1 against the ladder Yoshi | One shared model beats three specialists; Yoshi needs its own run |
 | [E64](E64-own-rl-7-d2.md) | 12-30 | done | The ladder Yoshi trains against the shared model's characters | step 400 wins 115 of 144 against the ladder Yoshi it started from, and is level with the shared Jigglypuff (2 of 48 at the start) | Our best Yoshi in the farm; not yet played in Dolphin or on the ladder |
 | [E65](E65-real-test.md) | 12-30 | running | The new Yoshi and the shared Fox and Falco in Dolphin, then on the ladder |  |  |
+| [E66](E66-joint.md) | 12-30 | running | The shared model learns on, with the new Yoshi as teacher and opponent |  |  |
 <!-- index:end -->

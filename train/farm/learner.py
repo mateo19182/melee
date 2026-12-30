@@ -58,6 +58,14 @@ class Snapshot:
         return cls(keys=cache.keys.gather(2, gather), values=cache.values.gather(2, gather),
                    length=cache.valid_length.clone(), position=cache.next_position.clone())
 
+    @classmethod
+    def empty(cls, model, seats, device="cuda"):
+        """No history, for a model whose cache nobody kept."""
+        cache = model.init_cache(seats, device=device)
+        return cls(keys=cache.keys[:, :, :1], values=cache.values[:, :, :1],
+                   length=torch.zeros(seats, dtype=torch.long, device=device),
+                   position=torch.zeros(seats, dtype=torch.long, device=device))
+
     def pick(self, seats):
         return Snapshot(self.keys[:, seats], self.values[:, seats], self.length[seats], self.position[seats])
 
