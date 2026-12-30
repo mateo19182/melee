@@ -2,9 +2,9 @@
 id: E63
 title: One model for eight characters
 date: 2026-12-29
-status: running
-result:
-verdict:
+status: done
+result: step 3,800 wins 43, 44 and 36 of 48 against our finished Fox, Falco and Marth, and 1 against the ladder Yoshi
+verdict: One shared model beats three specialists; Yoshi needs its own run
 runs: own-shared-2, own-shared-2-muon, own-shared-2-adam
 prs:
 follows: E61, E62
@@ -52,4 +52,30 @@ The pilot (E61) learned four characters at once and passed its exam, but stayed 
 
 ## Result
 
+**Mirrors of 48 at 2 frames** (stocks a game) for the Adam run. The pilot's step 800 won 10, 18, 12 and 0:
+
+| Step | Fox, `own-fox-x4` s100 | Falco, `own-falco-x2` s700 | Marth, `own-marth-x1` s650 | Yoshi, E58 s400 | All eight against the check before, of 384 |
+|---|---|---|---|---|---|
+| 1,400 | 3 (-2.17) | 24 (-0.29) | 7 (-1.48) | 0 (-2.85) | 353 (step 1,200) |
+| 1,600 | 8 (-1.35) | 26 (+0.40) | 10 (-0.98) | 0 (-2.48) | 286 |
+| 2,000 | 12 (-0.98) | 39 (+1.33) | 22 (-0.25) | 0 (-2.71) | 268 |
+| 2,400 | 23 (-0.17) | 42 (+1.71) | 30 (+0.23) | 0 (-2.58) | 266 |
+| 2,800 | 34 (+0.92) | 41 (+1.56) | 30 (+0.79) | 1 (-2.40) | 252 |
+| 3,200 | 29 (+0.56) | 45 (+2.00) | 31 (+0.54) | 0 (-2.50) | 232 |
+| 3,600 | 40 (+1.65) | 44 (+1.81) | 33 (+0.81) | 0 (-2.50) | 243 |
+| 3,800 | 43 (+1.48) | 44 (+2.10) | 36 (+1.06) | 1 (-2.38) | 219 (200 steps) |
+
+**The Phillip exam** filled up: 1,400 to 3,600 went 610, 686, 706, 721, 747, 748 (step 3,200) and 741 of 768. Step 3,800's is still running.
+
+**Cross-matches of step 3,800,** 48 games at 2 frames (seeds from 20,000):
+
+| | Fox | Falco | Marth | Sheik | Falcon | Puff | Peach | Yoshi |
+|---|---|---|---|---|---|---|---|---|
+| The shared model as each, against the ladder Yoshi (E58) | 27 (+0.27) | 28 (+0.17) | 11 (-1.15) | 16 (-0.44) | 16 (-0.54) | 44 (+2.31) | 35 (+0.83) | 0 (-2.44) |
+| Its Yoshi against our finished ones | 13 (-0.90) | 36 (+0.83) | 41 (+1.69) | | | | | |
+
+**How its Yoshi loses the mirror** (`own.moves`, 48 games): 113% of damage a minute against 260%. Neutral air 9.4 a minute with 37% hitting against 15.3 with 69%; forward air 2.1 with 11% against 4.6 with 50%, and 70 of the ladder Yoshi's 192 KOs.
+
 ## Verdict
+
+One model for eight characters beats three of our finished specialists (43, 44 and 36 of 48) and was still gaining, slowly. Its Yoshi is far from the ladder's, which has had many times the practice; but its Puff, Peach, Falco and Fox now win half or more of their games against that Yoshi, so they are new opponents for it ([E64](E64-own-rl-7-d2.md)).
