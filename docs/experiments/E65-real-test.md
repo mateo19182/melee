@@ -33,4 +33,13 @@ The shared model reads Fountain's platform heights. Our ladder replays carry the
 
 ## Result
 
+**Dolphin, 2026-12-31: all three pass.** Games won of 12:
+
+| Yoshi (`own-rl-7-d2`) | 59 of 60 | | Shared model as | Fox 48 of 48 | Falco 47 of 48 |
+|---|---|---|---|---|---|
+| all five opponents together | 59 | | Phillip's Marth | 12 | 11 |
+| | | | Phillip's Fox, Phillip's Falco, HAL's Master Fox | 12 each | 12 each |
+
+**Ladder:** Yoshi and Fox play since 2026-12-31 00:37 UTC, Falco since 00:46 UTC, 2 frames behind, decisions 8.6 ms at p95. Their matches start at line 1534 of `matches.jsonl`, 356 of `matches-fox.jsonl` and 376 of `matches-falco.jsonl` on the host. Records to follow.
+
 ## Verdict
