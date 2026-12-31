@@ -47,4 +47,11 @@ Imitation did pull the policy towards the teacher's, but halfway there Yoshi pla
 
 The light and strong arms first ran after a fix (#218): the teacher came with its own copy of the controller classes and stopped the first taught step.
 
+**Checks of the long run,** games won of 48:
+
+| Step | Against | Fox | Falco | Marth | Sheik | Falcon | Puff | Peach | Yoshi | All |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 400 | E64's Yoshi | 20 | 20 | 4 | 2 | 10 | 26 | 16 | 1 | 99 |
+| 400 | the start | 36 | 33 | 28 | 30 | 25 | 27 | 30 | 37 | 246 |
+
 ## Verdict

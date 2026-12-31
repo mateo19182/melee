@@ -40,6 +40,18 @@ The shared model reads Fountain's platform heights. Our ladder replays carry the
 | all five opponents together | 59 | | Phillip's Marth | 12 | 11 |
 | | | | Phillip's Fox, Phillip's Falco, HAL's Master Fox | 12 each | 12 each |
 
-**Ladder:** Yoshi and Fox play since 2026-12-31 00:37 UTC, Falco since 00:46 UTC, 2 frames behind, decisions 8.6 ms at p95. Their matches start at line 1534 of `matches.jsonl`, 356 of `matches-fox.jsonl` and 376 of `matches-falco.jsonl` on the host. Records to follow.
+**Ladder:** Yoshi and Fox play since 2026-12-31 00:37 UTC, Falco since 00:46 UTC, 2 frames behind, decisions 8.6 ms at p95. Their matches start at line 1534 of `matches.jsonl`, 356 of `matches-fox.jsonl` and 376 of `matches-falco.jsonl` on the host.
+
+Records after 7 hours (06:56 UTC), against the bots they replaced:
+
+| Bot | Before | Now | dragon | ligma fox | ligma |
+|---|---|---|---|---|---|
+| Yoshi | 177-9 | 49-3 | 25-1 → 6-1 | 24-3 → 5-2 | 23-1 → 7-0* |
+| Fox | 203-152 | 40-17 | 1-45 → 3-5 | 0-52 → 0-9 | 23-22 → 6-1* |
+| Falco | 199-176 | 39-14 | 1-49 → 3-5 | 1-50 → 0-7 | 6-38 → 6-0* |
+
+\* as of 06:25 UTC.
+
+The shared model is a better Fox and Falco than their own runs were, but still does not beat ligma fox. None of the three has met nescio's bots yet; the old Fox and Falco went 0-13 against them.
 
 ## Verdict
