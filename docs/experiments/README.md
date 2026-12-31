@@ -95,4 +95,5 @@ Loss is validation loss, summed over the four controller heads. "vs CPU 9" is wi
 | [E66](E66-joint.md) | 12-30 | done | The shared model learns on, with the new Yoshi as teacher and opponent | stopped at step 1,099 of 2,400; step 800 beats the start and step 400 (246, then 214 of 384); its Yoshi wins 3 of 48 against E64's | still improving but slowly; a teacher did not help in 100 steps; specialists come first |
 | [E67](E67-spacies.md) | 12-31 | running | Fox and Falco specialists from the shared model, for the ladder |  |  |
 | [E68](E68-fox2.md) | 12-31 | running | Fox again, mostly against the Foxes without delay that beat it |  |  |
+| [E69](E69-own-rl-8-d2.md) | 12-31 | running | Yoshi against the Foxes without delay and the new Fox and Falco |  |  |
 <!-- index:end -->
