@@ -554,7 +554,8 @@ def main():
     teacher = taught = None
     if a.teach:
         assert delays and a.name is not None, "--teach needs --delays and --name"
-        teacher = AutoModel.from_pretrained(weights(a.teach.rpartition("/")[0]), trust_remote_code=True).eval().cuda()
+        # in the learner's classes: each folder brings its own, and they refuse each other's controllers
+        teacher = type(model).from_pretrained(weights(a.teach.rpartition("/")[0])).eval().cuda()
         teacher.requires_grad_(False)
         taught = seat_delay == a.teach_delay
     learner = Learner(model, ref, value, a, [group[lane] for lane, _ in seats], seat_name, teacher, taught)
