@@ -2,8 +2,8 @@
 # E65, E67: the ladder's next bots in Dolphin at 2 frames, 12 games against each opponent, on one thread as there. A finished bot leaves a mark.
 cd "$(dirname "$(realpath "$0")")/.." || exit 1
 LOG=/mnt/data/melee/runs; O=own=1,name=37,delay=2,items=4,threads=1
-play() { # NAME PLAYER OPPONENTS
-    [ -e "$LOG/real-$1-dolphin.done" ] || { DISPLAY=:99 uv run python -m meleebot.league play "$2" --opponents "$3" --games 12 --parallel 4 \
+play() { # NAME PLAYER OPPONENTS [GAMES]
+    [ -e "$LOG/real-$1-dolphin.done" ] || { DISPLAY=:99 uv run python -m meleebot.league play "$2" --opponents "$3" --games ${4:-12} --parallel 4 \
         > "$LOG/real-$1-dolphin.log" 2>&1 && touch "$LOG/real-$1-dolphin.done"; } || exit 1
 }
 play yoshi "faynt:own-rl-7-d2-s400,$O/YOSHI" phillip-fox-vs-yoshi,phillip-master-fox,phillip-marth-vs-yoshi,hal-amsa-yoshi,faynt-10m-fox
@@ -17,3 +17,5 @@ for c in FOX FALCO; do # E67, each once it is trained
     ln -sfn "$CKPT" "../vendor/Faynt-Tournament/weights/Faynt-own-${c,,}-s1-s400"
     play ${c,,}-s1 "faynt:own-${c,,}-s1-s400,$O/$c" $OUT
 done
+# Later rounds win nearly every game here, so 3 games against each opponent only show that nothing is broken.
+play fox-s2 "faynt:own-fox-s2-s400,$O/FOX" $OUT 3
