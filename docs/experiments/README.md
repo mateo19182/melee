@@ -96,4 +96,5 @@ Loss is validation loss, summed over the four controller heads. "vs CPU 9" is wi
 | [E67](E67-spacies.md) | 12-31 | running | Fox and Falco specialists from the shared model, for the ladder |  |  |
 | [E68](E68-fox2.md) | 12-31 | running | Fox again, mostly against the Foxes without delay that beat it |  |  |
 | [E69](E69-own-rl-8-d2.md) | 12-31 | running | Yoshi against the Foxes without delay and the new Fox and Falco |  |  |
+| [E70](E70-falco2.md) | 12-31 | running | Falco again, mostly against the Foxes without delay that beat it |  |  |
 <!-- index:end -->

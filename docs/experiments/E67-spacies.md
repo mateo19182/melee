@@ -57,4 +57,6 @@ At step 0 the two no-delay Foxes beat it by 2.4 stocks, much as ligma fox beat t
 
 **Dolphin:** Fox 47 of 48 (one loss to Phillip's Marth), Falco 48 of 48. Both are ready for the ladder, which is off until Mateo wants it back; Fox gets a second round first ([E68](E68-fox2.md)).
 
+**Two hours on the ladder,** 2026-12-31 19:20 to 21:19 UTC: Fox 14-4 (rank 9, 33.9), Falco 14-5 (rank 10, 31.7), and E64's Yoshi 17-0 (rank 3, 57.6). Against ligma fox 0-2, 0-3 and 2-0; against dragon 1-2, 1-1 and 2-0. nescio's bots were not playing. Too few games to compare with the shared model's 71% and 73%, but ligma fox still beats both by 2 to 4 stocks.
+
 ## Verdict
