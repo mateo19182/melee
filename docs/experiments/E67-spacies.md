@@ -33,4 +33,16 @@ Those three Foxes beat our Yoshi with up smash and shine too (E52). They are the
 
 ## Result
 
+**Fox passes in the farm.** Wins of 48 (stocks a game):
+
+| Step | Its start | E64's Yoshi | `own-fox-x5`, no delay | `own-fox-x3`, no delay | Shared Puff | Phillip's Fox |
+|---|---|---|---|---|---|---|
+| 0 | 24 (+0.17) | 23 (-0.17) | 1 (-2.40) | 1 (-2.46) | 46 (+2.31) | 48 (+3.33) |
+| 100 | 37 (+1.29) | 25 (+0.08) | 4 (-2.19) | 2 (-2.48) | 45 (+2.08) | 48 (+3.35) |
+| 200 | 43 (+1.81) | 33 (+0.71) | 5 (-2.15) | 5 (-1.92) | 44 (+2.25) | 48 (+3.35) |
+| 300 | 47 (+2.54) | 28 (+0.42) | 8 (-1.50) | 5 (-2.04) | 43 (+2.06) | 48 (+3.60) |
+| 400 | 43 (+2.21) | 41 (+1.27) | 9 (-1.29) | 7 (-1.62) | 44 (+2.42) | 48 (+3.56) |
+
+At step 0 the two no-delay Foxes beat it by 2.4 stocks, much as ligma fox beat the shared Fox live. Nothing had levelled off at step 400.
+
 ## Verdict
