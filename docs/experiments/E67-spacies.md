@@ -45,4 +45,16 @@ Those three Foxes beat our Yoshi with up smash and shine too (E52). They are the
 
 At step 0 the two no-delay Foxes beat it by 2.4 stocks, much as ligma fox beat the shared Fox live. Nothing had levelled off at step 400.
 
+**Falco passes in the farm too:**
+
+| Step | Its start | E64's Yoshi | `own-fox-x5`, no delay | `own-fox-x3`, no delay | Shared Puff | Phillip's Fox |
+|---|---|---|---|---|---|---|
+| 0 | 28 (+0.40) | 26 (+0.23) | 2 (-2.27) | 4 (-2.19) | 19 (-0.46) | 48 (+3.15) |
+| 100 | 30 (+0.54) | 28 (+0.48) | 5 (-2.12) | 6 (-1.75) | 27 (+0.21) | 48 (+2.88) |
+| 200 | 34 (+0.98) | 32 (+0.54) | 11 (-1.17) | 11 (-1.46) | 26 (+0.42) | 48 (+3.00) |
+| 300 | 42 (+1.44) | 36 (+1.08) | 20 (-0.81) | 14 (-0.94) | 35 (+0.92) | 48 (+3.08) |
+| 400 | 36 (+1.12) | 35 (+0.88) | 14 (-0.90) | 9 (-1.19) | 34 (+0.98) | 48 (+3.10) |
+
+**Dolphin:** Fox 47 of 48 (one loss to Phillip's Marth), Falco 48 of 48. Both are ready for the ladder, which is off until Mateo wants it back; Fox gets a second round first ([E68](E68-fox2.md)).
+
 ## Verdict
