@@ -2,9 +2,9 @@
 id: E65
 title: The new Yoshi and the shared Fox and Falco in Dolphin, then on the ladder
 date: 2026-12-30
-status: running
-result:
-verdict:
+status: done
+result: all three pass Dolphin; on the ladder Yoshi 83-5 (rank 3), the shared model's Fox 65-27 (9) and Falco 65-24 (10)
+verdict: the shared model is a better Fox and Falco than their own runs were; ligma fox still beats both every time
 runs:
 prs:
 follows: E63, E64
@@ -54,4 +54,8 @@ Records after 7 hours (06:56 UTC), against the bots they replaced:
 
 The shared model is a better Fox and Falco than their own runs were, but still does not beat ligma fox. None of the three has met nescio's bots yet; the old Fox and Falco went 0-13 against them.
 
+**Final, 2026-12-31 11:06 UTC** (bots paused at Mateo's request until new characters are ready): Yoshi 83-5, rank 3 at 57.3 (177-9 and 59.1 before); Fox 65-27, rank 9 at 32.9; Falco 65-24, rank 10 at 30.9. Against ligma fox 9-4, 0-14 and 0-12; against dragon 10-1, 5-8 and 3-9. No match against nescio's bots.
+
 ## Verdict
+
+The gains hold: all three pass Dolphin, and the shared model wins 71% as Fox and 73% as Falco where their own runs won 57% and 53%. The new Yoshi does as well as the old one. ligma fox wins every game against Fox and Falco, which [E67](E67-spacies.md) takes on.
