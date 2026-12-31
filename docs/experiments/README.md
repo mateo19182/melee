@@ -94,4 +94,5 @@ Loss is validation loss, summed over the four controller heads. "vs CPU 9" is wi
 | [E65](E65-real-test.md) | 12-30 | done | The new Yoshi and the shared Fox and Falco in Dolphin, then on the ladder | all three pass Dolphin; on the ladder Yoshi 83-5 (rank 3), the shared model's Fox 65-27 (9) and Falco 65-24 (10) | the shared model is a better Fox and Falco than their own runs were; ligma fox still beats both every time |
 | [E66](E66-joint.md) | 12-30 | done | The shared model learns on, with the new Yoshi as teacher and opponent | stopped at step 1,099 of 2,400; step 800 beats the start and step 400 (246, then 214 of 384); its Yoshi wins 3 of 48 against E64's | still improving but slowly; a teacher did not help in 100 steps; specialists come first |
 | [E67](E67-spacies.md) | 12-31 | running | Fox and Falco specialists from the shared model, for the ladder |  |  |
+| [E68](E68-fox2.md) | 12-31 | running | Fox again, mostly against the Foxes without delay that beat it |  |  |
 <!-- index:end -->

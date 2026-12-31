@@ -18,7 +18,7 @@ On stomped.dev the shared model is a better Fox (63-26) and Falco (63-24) than o
 
 ## Setup
 
-`train/own/spacies.sh`: start and reference E66 step 1,075; one character at 2 frames, 400 steps each, Fox first, settings as in E64. Pool of 256 lanes, dealt again towards the harder opponents at each checkpoint:
+`train/own/spacies.sh`: start and reference E66 step 1,075; one character at 2 frames, 400 steps each, Fox first, settings as in E64. Pool of 256 lanes, dealt again (`--balance`) towards the opponents it beats about half the time at each checkpoint:
 
 - **Fox:** itself 64, E64's Yoshi 40, the shared Falco 32, our three up-smash Foxes (E57's `own-fox-x5` 28, `own-fox-x3` 20, both without delay, and `own-fox-x4` 16), the shared Puff 16, Peach 12, Marth 12, Sheik 8 and Falcon 8.
 - **Falco:** the same, with the new Fox (48) in place of the shared Falco, Yoshi 32 and `own-fox-x5` 20.
