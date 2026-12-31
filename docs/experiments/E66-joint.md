@@ -2,9 +2,9 @@
 id: E66
 title: The shared model learns on, with the new Yoshi as teacher and opponent
 date: 2026-12-30
-status: running
-result:
-verdict:
+status: done
+result: stopped at step 1,099 of 2,400; step 800 beats the start and step 400 (246, then 214 of 384); its Yoshi wins 3 of 48 against E64's
+verdict: still improving but slowly; a teacher did not help in 100 steps; specialists come first
 runs: own-shared-3-none, own-shared-3-light, own-shared-3-strong
 prs:
 follows: E63, E64
@@ -53,5 +53,9 @@ The light and strong arms first ran after a fix (#218): the teacher came with it
 |---|---|---|---|---|---|---|---|---|---|---|
 | 400 | E64's Yoshi | 20 | 20 | 4 | 2 | 10 | 26 | 16 | 1 | 99 |
 | 400 | the start | 36 | 33 | 28 | 30 | 25 | 27 | 30 | 37 | 246 |
+| 800 | E64's Yoshi | 22 | 21 | 2 | 1 | 10 | 40 | 15 | 3 | 114 |
+| 800 | step 400 | 19 | 28 | 26 | 31 | 27 | 28 | 27 | 28 | 214 |
+
+**Stopped at step 1,099 on 2026-12-31** to give the GPU to the specialists ([E67](E67-spacies.md)), which start from step 1,075. `joint.sh train none` takes it up again from there.
 
 ## Verdict
