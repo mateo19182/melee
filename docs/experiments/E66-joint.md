@@ -35,4 +35,16 @@ follows: E63, E64
 
 ## Result
 
+**Pilot (2026-12-31): the arm without a teacher goes on.** After 100 steps, 48 games a cell:
+
+| Arm | KL to the teacher | Yoshi against E64's (won, stocks a game) | Yoshi against the start | Other seven against the start |
+|---|---|---|---|---|
+| none | not measured | 1, -2.29 | 28 | 178 of 336 |
+| light, 0.03 | 1.11 → 0.55 | 0, -2.40 | 14 | 179 of 336 |
+| strong, 0.1 | 1.11 → 0.44 | 0, -2.67 | 9 | 157 of 336 |
+
+Imitation did pull the policy towards the teacher's, but halfway there Yoshi plays worse than either. 100 steps cannot tell whether it would come out ahead later; the strong arm also cost the other characters.
+
+The light and strong arms first ran after a fix (#218): the teacher came with its own copy of the controller classes and stopped the first taught step.
+
 ## Verdict
