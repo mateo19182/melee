@@ -32,8 +32,8 @@ follows: E67
 | 100 | 28 (+0.33) | 40 (+1.17) | 10 (-1.48) | 15 (-1.12) | 43 (+1.67) | 46 (+2.40) |
 | 200 | 35 (+0.98) | 39 (+1.27) | 17 (-0.58) | 17 (-0.67) | 37 (+1.17) | 46 (+2.06) |
 | 300 | 24 (+0.15) | 42 (+1.58) | 18 (-0.73) | 24 (-0.21) | 41 (+1.58) | 45 (+2.46) |
-| 400 | 35 (+1.25) | 43 (+1.81) | 27 (+0.29) | 25 (+0.04) | 42 (+1.48) | running |
+| 400 | 35 (+1.25) | 43 (+1.81) | 27 (+0.29) | 25 (+0.04) | 42 (+1.48) | 44 (+2.35) |
 
-52 of 96 against the two Foxes without delay, where it started at 16 and 36 was asked, with nothing lost elsewhere.
+52 of 96 against the two Foxes without delay, where it started at 16 and 36 was asked, with nothing lost elsewhere. Short Dolphin check: 12 of 12.
 
 ## Verdict

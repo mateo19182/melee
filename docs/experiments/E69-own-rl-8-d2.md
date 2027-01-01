@@ -31,4 +31,16 @@ E67's Fox (41 of 48) and Falco (72 of 96) beat it too. nescio's Fox, rank 1, is 
 
 ## Result
 
+Wins of 48 (stocks a game):
+
+| Step | E64's Yoshi | `own-fox-x5`, no delay | `own-fox-x3`, no delay | E68's Fox | E67's Falco | Shared Puff | Shared Peach |
+|---|---|---|---|---|---|---|---|
+| 0 | 27 (+0.17) | 25 (-0.06) | 33 (+0.65) | 2 (-1.92) | 10 (-1.00) | 10 (-1.33) | 34 (+0.65) |
+| 100 | 17 (-0.46) | 41 (+1.15) | 38 (+1.06) | 7 (-1.48) | 12 (-0.81) | 11 (-1.23) | 31 (+0.48) |
+| 200 | 24 (+0.04) | 31 (+0.58) | 40 (+1.35) | 12 (-0.90) | 16 (-0.60) | 13 (-1.12) | 26 (+0.17) |
+| 300 | 27 (+0.21) | 39 (+1.23) | 40 (+1.67) | 20 (-0.27) | 18 (-0.48) | 19 (-0.56) | 39 (+0.94) |
+| 400 | 33 (+0.54) | 44 (+1.69) | 45 (+2.04) | 16 (-0.56) | 21 (-0.23) | 10 (-1.23) | 40 (+1.06) |
+
+89 of 96 against the two Foxes without delay, where 72 was asked. It misses one goal, 21 of 48 against E67's Falco where 24 was asked (10 at the start). E68's Fox still beats it 32 of 48.
+
 ## Verdict

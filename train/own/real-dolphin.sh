@@ -19,3 +19,8 @@ for c in FOX FALCO; do # E67, each once it is trained
 done
 # Later rounds win nearly every game here, so 3 games against each opponent only show that nothing is broken.
 play fox-s2 "faynt:own-fox-s2-s400,$O/FOX" $OUT 3
+play yoshi-8 "faynt:own-rl-8-d2-s400,$O/YOSHI" $OUT 3
+CKPT=$(realpath ../data/train/runs)/own-falco-s2/ckpt/step-00400
+until [ -e "$CKPT" ]; do sleep 60; done
+ln -sfn "$CKPT" ../vendor/Faynt-Tournament/weights/Faynt-own-falco-s2-s400
+play falco-s2 "faynt:own-falco-s2-s400,$O/FALCO" $OUT 3
