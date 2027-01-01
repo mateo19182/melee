@@ -56,7 +56,7 @@ def oldest_items(game, gs, k):
 
 class Bot:
     def __init__(self, init: dict):
-        from faynt_step import FastBackbone  # here: the farm imports this file from outside its folder
+        from faynt_fast import FastPolicy  # here: the farm imports this file from outside its folder
 
         cfg = init["config"]
         path = Path(cfg["model"]) if cfg["model"].startswith("/") else WEIGHTS / f"Faynt-{cfg['model']}"
@@ -68,16 +68,6 @@ class Bot:
         self.device = torch.device(cfg.get("device", "cpu"))
         torch.set_num_threads(cfg.get("threads", 8))
         self.model = AutoModel.from_pretrained(str(path), trust_remote_code=True).eval().to(self.device)
-        backbone = self.model.policy.backbone
-        if self.device.type == "cpu" and not cfg.get("compile") and FastBackbone.fits(backbone):
-            fast = FastBackbone(backbone)
-
-            def step(encoded, cache, reset_mask=None):
-                if reset_mask is not None and bool(reset_mask[0]):
-                    fast.reset()
-                return fast.step(encoded), cache
-
-            backbone.step = step
         self.step = torch.compile(self.model.step) if cfg.get("compile") else self.model.step
         self.tb = sys.modules[type(self.model).__module__]  # the remote code's tensor_batch classes
         self.generator = torch.Generator(device=self.device).manual_seed(cfg.get("seed") or 0)
@@ -88,6 +78,8 @@ class Bot:
         # our own models (train/own): the name code they are told (their delay) and the item limit of their data
         self.code, self.items = cfg.get("name"), cfg.get("items")
         self.delay, self.queued = int(cfg.get("delay") or 0), []
+        fast = self.device.type == "cpu" and not cfg.get("compile") and FastPolicy.fits(self.model)
+        self.fast = FastPolicy(self.model, cfg.get("seed") or 0) if fast else None
 
     @staticmethod
     def available() -> list[str]:
@@ -106,17 +98,18 @@ class Bot:
         self.steer = {"temperature": t}
         return dict(self.steer)
 
+    def _t(self, v):
+        return torch.as_tensor(v, device=self.device).reshape(1)
+
+    def _controller(self, c):
+        tb, t = self.tb, self._t
+        return tb.ControllerBatch(
+            main_stick=tb.StickBatch(t(c.main_stick.x), t(c.main_stick.y)),
+            c_stick=tb.StickBatch(t(c.c_stick.x), t(c.c_stick.y)), shoulder=t(c.shoulder),
+            buttons=tb.ButtonsBatch(**{b: t(getattr(c.buttons, b)) for b in BUTTONS}))
+
     def _tensors(self, game):
-        tb, dev = self.tb, self.device
-
-        def t(v):
-            return torch.as_tensor(v, device=dev).reshape(1)
-
-        def controller(c):
-            return tb.ControllerBatch(
-                main_stick=tb.StickBatch(t(c.main_stick.x), t(c.main_stick.y)),
-                c_stick=tb.StickBatch(t(c.c_stick.x), t(c.c_stick.y)), shoulder=t(c.shoulder),
-                buttons=tb.ButtonsBatch(**{b: t(getattr(c.buttons, b)) for b in BUTTONS}))
+        tb, t, controller = self.tb, self._t, self._controller
 
         def player(p):
             return tb.PlayerBatch(**{f: t(getattr(p, f)) for f in CORE}, controller=controller(p.controller),
@@ -131,6 +124,23 @@ class Bot:
                                    for f in ("exists", "type", "state", "x", "y")}))
         return state, state.p0.controller
 
+    def _fast(self, game, reset):
+        if reset:
+            self.fast.reset()
+        held = self.held if self.own and not reset else self.fast.label(self._controller(game.p0.controller))
+        chosen = self.fast.step(game, held, self.code, self.steer["temperature"])
+        self.held = self.fast.back(chosen)
+        return self.fast.pad(chosen)
+
+    def _released(self, game, reset):
+        state, current = self._tensors(game)
+        name = None if self.code is None else torch.tensor([self.code], device=self.device)
+        out = self.step(game_state_t=state, controller_t=current, cache=self.cache,
+                              reset_mask=torch.tensor([reset], device=self.device), player_name=name,
+                              temperature=self.steer["temperature"], generator=self.generator)
+        self.cache = out.cache
+        return out.controller.as_packed_tensor().reshape(-1).tolist()
+
     @torch.inference_mode()
     def act(self, gs, controller, open_loop: bool) -> None:
         reset = self.parser is None or gs.frame == -123
@@ -142,13 +152,7 @@ class Bot:
             game = game._replace(p0=game.p0._replace(controller=self.last if self.last and not reset else NEUTRAL))
         if self.items:
             game = oldest_items(game, gs, self.items)
-        state, current = self._tensors(game)
-        name = None if self.code is None else torch.tensor([self.code], device=self.device)
-        out = self.step(game_state_t=state, controller_t=current, cache=self.cache,
-                              reset_mask=torch.tensor([reset], device=self.device), player_name=name,
-                              temperature=self.steer["temperature"], generator=self.generator)
-        self.cache = out.cache
-        c = out.controller.as_packed_tensor().reshape(-1).tolist()  # main x/y, c x/y, shoulder, A B X Y Z L R D_UP
+        c = self._fast(game, reset) if self.fast else self._released(game, reset)
         self.last = controller_of(c)
         if self.delay:
             if reset:
