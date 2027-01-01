@@ -25,6 +25,8 @@ import torch
 from slippi_db.parse_libmelee import Parser
 from transformers import AutoModel
 
+from faynt_step import FastBackbone
+
 WEIGHTS = Path("weights")
 BUTTONS = ("A", "B", "X", "Y", "Z", "L", "R", "D_UP")
 CORE = ("percent", "facing", "x", "y", "action", "invulnerable", "character", "jumps_left", "shield_strength",
@@ -66,6 +68,16 @@ class Bot:
         self.device = torch.device(cfg.get("device", "cpu"))
         torch.set_num_threads(cfg.get("threads", 8))
         self.model = AutoModel.from_pretrained(str(path), trust_remote_code=True).eval().to(self.device)
+        backbone = self.model.policy.backbone
+        if self.device.type == "cpu" and not cfg.get("compile") and FastBackbone.fits(backbone):
+            fast = FastBackbone(backbone)
+
+            def step(encoded, cache, reset_mask=None):
+                if reset_mask is not None and bool(reset_mask[0]):
+                    fast.reset()
+                return fast.step(encoded), cache
+
+            backbone.step = step
         self.step = torch.compile(self.model.step) if cfg.get("compile") else self.model.step
         self.tb = sys.modules[type(self.model).__module__]  # the remote code's tensor_batch classes
         self.generator = torch.Generator(device=self.device).manual_seed(cfg.get("seed") or 0)
