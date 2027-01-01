@@ -20,7 +20,7 @@ What do nescio's bots have that ours lack? From stomped.dev's public matches and
 
 Without any training for it, E68's Fox at 1 frame beats itself at 2 frames 56 of 96 (+0.33 stocks). **How much better is a Fox trained at 1 frame, against opponents at 1 frame or none?**
 
-To serve it, the bot must answer in one frame: 11 ms for the round trip (2.5 ms) and the decision (8.3 ms at the median, 10 at p95), too tight. `melee_llm/bots/faynt_step.py` computes the transformer step without copying the history: 3.1 ms instead of 5.1 on this server, with the same numbers.
+To serve it, the bot must answer in one frame: 11 ms for the round trip (2.5 ms) and the decision (8.3 ms at the median, 10 at p95), too tight. `melee_llm/bots/faynt_fast.py` computes the whole decision in NumPy instead: 2.0 ms at the median instead of 7 on this server (2.6 at p99), with the released model's probabilities to within 1e-5 over 7,500 real frames. On the ladder host: 3.0 ms, 3.4 at p99, so about 6 of the 11 ms with the round trip.
 
 ## Setup
 
