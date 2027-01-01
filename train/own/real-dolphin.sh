@@ -24,3 +24,5 @@ CKPT=$(realpath ../data/train/runs)/own-falco-s2/ckpt/step-00400
 until [ -e "$CKPT" ]; do sleep 60; done
 ln -sfn "$CKPT" ../vendor/Faynt-Tournament/weights/Faynt-own-falco-s2-s400
 play falco-s2 "faynt:own-falco-s2-s400,$O/FALCO" $OUT 3
+O1=own=1,name=36,delay=1,items=4,threads=1 # E71 on: one frame of delay
+play fox-d1 "faynt:own-fox-d1-s800,$O1/FOX" $OUT 3
