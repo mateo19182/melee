@@ -41,6 +41,6 @@ Wins of 48 (stocks a game):
 | 300 | 27 (+0.21) | 39 (+1.23) | 40 (+1.67) | 20 (-0.27) | 18 (-0.48) | 19 (-0.56) | 39 (+0.94) |
 | 400 | 33 (+0.54) | 44 (+1.69) | 45 (+2.04) | 16 (-0.56) | 21 (-0.23) | 10 (-1.23) | 40 (+1.06) |
 
-89 of 96 against the two Foxes without delay, where 72 was asked. It misses one goal, 21 of 48 against E67's Falco where 24 was asked (10 at the start). E68's Fox still beats it 32 of 48.
+89 of 96 against the two Foxes without delay, where 72 was asked. It misses one goal, 21 of 48 against E67's Falco where 24 was asked (10 at the start). E68's Fox still beats it 32 of 48. Short Dolphin check: 12 of 12.
 
 ## Verdict
