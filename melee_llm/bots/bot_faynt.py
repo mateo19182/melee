@@ -25,8 +25,6 @@ import torch
 from slippi_db.parse_libmelee import Parser
 from transformers import AutoModel
 
-from faynt_step import FastBackbone
-
 WEIGHTS = Path("weights")
 BUTTONS = ("A", "B", "X", "Y", "Z", "L", "R", "D_UP")
 CORE = ("percent", "facing", "x", "y", "action", "invulnerable", "character", "jumps_left", "shield_strength",
@@ -58,6 +56,8 @@ def oldest_items(game, gs, k):
 
 class Bot:
     def __init__(self, init: dict):
+        from faynt_step import FastBackbone  # here: the farm imports this file from outside its folder
+
         cfg = init["config"]
         path = Path(cfg["model"]) if cfg["model"].startswith("/") else WEIGHTS / f"Faynt-{cfg['model']}"
         if not path.exists():
