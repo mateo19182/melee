@@ -27,3 +27,4 @@ play falco-s2 "faynt:own-falco-s2-s400,$O/FALCO" $OUT 3
 O1=own=1,name=36,delay=1,items=4,threads=1 # E71 on: one frame of delay
 play fox-d1 "faynt:own-fox-d1-s800,$O1/FOX" $OUT 3
 play falco-d1 "faynt:own-falco-d1-s800,$O1/FALCO" $OUT 3
+play yoshi-9 "faynt:own-rl-9-d1-s800,$O1/YOSHI" $OUT 3
