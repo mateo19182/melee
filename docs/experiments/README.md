@@ -101,4 +101,5 @@ Loss is validation loss, summed over the four controller heads. "vs CPU 9" is wi
 | [E72](E72-falco-one-frame.md) | 01-01 | running | Falco at one frame of delay |  |  |
 | [E73](E73-yoshi-one-frame.md) | 01-01 | running | Yoshi at one frame of delay |  |  |
 | [E74](E74-fox-two-one-frame.md) | 01-02 | running | Fox again at one frame, against the new Yoshi |  |  |
+| [E75](E75-falco-two-one-frame.md) | 01-02 | running | Falco again at one frame, against the new Fox and Yoshi |  |  |
 <!-- index:end -->
