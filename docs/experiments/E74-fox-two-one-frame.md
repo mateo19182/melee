@@ -24,4 +24,17 @@ E73's Yoshi beats E71's Fox 47 of 48 and E72's Falco 47 of 48, where E71's Fox b
 
 ## Result
 
+Wins of 48 farm games, the two Foxes without delay together of 96:
+
+| Opponent | Step 0 | 200 | 400 | 600 | 800 |
+|---|---|---|---|---|---|
+| its start (E71) | 23 | 33 | 37 | 43 | 44 |
+| E73's Yoshi, step 800 | 2 | 8 | 32 | 40 | 43 |
+| E73's Yoshi, step 400 | 19 | 25 | 37 | 44 | 45 |
+| E72's Falco | 37 | 41 | 41 | 48 | 47 |
+| Foxes without delay | 89 | 92 | 93 | 94 | 95 |
+| Jigglypuff | 46 | 47 | 44 | 48 | 48 |
+
+All three goals are met and nothing was lost. The server rebooted at step 703; the run went on from the checkpoint at step 700.
+
 ## Verdict
