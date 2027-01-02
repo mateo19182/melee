@@ -46,4 +46,6 @@ Wins of 48 (stocks a game), all at 1 frame:
 
 Today's other bots at 1 frame, untrained for it, against themselves at 2 (96 games each): Falco 63, Fox 56, Yoshi 53.
 
+Short Dolphin check at 1 frame, with the NumPy decision: 12 of 12.
+
 ## Verdict
