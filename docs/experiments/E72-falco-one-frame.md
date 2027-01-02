@@ -34,6 +34,6 @@ Wins of 48 (stocks a game), all at 1 frame:
 | 600 | 40 (+1.46) | 36 (+0.98) | 41 (+1.62) | 42 (+1.81) | 12 (-1.31) | 9 (-1.42) | 40 (+1.67) |
 | 800 | 43 (+1.92) | 37 (+1.27) | 43 (+2.06) | 43 (+1.96) | 20 (-0.33) | 11 (-1.15) | 40 (+1.12) |
 
-Meets two of its three goals: 43 against its start and 37 against E69's Yoshi (31 at step 0). The third, 20 wins above step 0 against the two Foxes without delay, was badly set: it started at 75 of 96, so it asked for 95; it ends at 86. Against E71's Fox it goes from 7 to 31 of 96. Still rising at the end.
+Meets two of its three goals: 43 against its start and 37 against E69's Yoshi (31 at step 0). The third, 20 wins above step 0 against the two Foxes without delay, was badly set: it started at 75 of 96, so it asked for 95; it ends at 86. Against E71's Fox it goes from 7 to 31 of 96. Still rising at the end. Short Dolphin check: 12 of 12.
 
 ## Verdict
